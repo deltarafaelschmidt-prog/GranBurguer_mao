@@ -1,0 +1,269 @@
+:root {
+  --cor-principal: #c9691b;   /* laranja da barra superior: ajuste ao tom exato do logo */
+  --cor-destaque: #f2a33a;    /* dourado do logo */
+  --cor-escura: #111111;
+  --cor-fundo: #f7f3ee;
+  --cor-texto: #2b2b2b;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  margin: 0;
+  background: var(--cor-fundo);
+  color: var(--cor-texto);
+  line-height: 1.5;
+}
+
+a {
+  color: var(--cor-principal);
+}
+
+/* Barra superior */
+.barra-topo {
+  background: var(--cor-principal);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 20px;
+}
+
+.marca {
+  color: white;
+  font-weight: bold;
+  font-size: 1.2em;
+  text-decoration: none;
+}
+
+.menu a {
+  color: white;
+  margin-left: 18px;
+  text-decoration: none;
+  font-weight: bold;
+}
+
+/* Banner */
+.hero {
+  background: linear-gradient(rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.7)),
+              url("imagens/banner.jpg") center / cover no-repeat,
+              var(--cor-escura);
+  color: white;
+  text-align: center;
+  padding: 50px 20px 60px;
+}
+
+.logo {
+  width: 150px;
+  height: 150px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.hero h1 {
+  margin: 10px 0 0;
+  font-size: 2.4em;
+  color: var(--cor-destaque);
+}
+
+.slogan {
+  margin: 4px 0 24px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  font-size: 0.9em;
+}
+
+.pedidos {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.botao {
+  display: inline-block;
+  background: var(--cor-escura);
+  color: white;
+  padding: 12px 24px;
+  border-radius: 6px;
+  text-decoration: none;
+  font-weight: bold;
+}
+
+.botao-destaque { background: var(--cor-principal); }
+.botao-whats    { background: #25d366; }
+.botao-ifood    { background: #ea1d2c; }
+.botao-99       { background: #ffc700; color: #222; }
+
+/* Faixa de informações */
+.faixa-info {
+  background: white;
+  padding: 10px 20px;
+  font-size: 0.9em;
+  border-bottom: 1px solid #ddd;
+}
+
+.faixa-info p {
+  margin: 4px 0;
+}
+
+/* Categorias fixas */
+.categorias {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 10px 15px;
+  background: white;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+}
+
+.categorias a {
+  flex: 0 0 auto;
+  border: 1px solid #333;
+  border-radius: 20px;
+  padding: 6px 14px;
+  color: #222;
+  text-decoration: none;
+  font-size: 0.9em;
+  white-space: nowrap;
+}
+
+.categorias a:hover {
+  background: var(--cor-escura);
+  color: white;
+}
+
+/* Conteúdo */
+.bloco {
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 30px 20px;
+}
+
+.bloco h2 {
+  border-bottom: 3px solid var(--cor-principal);
+  padding-bottom: 6px;
+}
+
+.busca {
+  width: 100%;
+  padding: 12px;
+  font-size: 1em;
+  border: 1px solid #bbb;
+  border-radius: 6px;
+  margin-bottom: 10px;
+}
+
+.sem-resultado {
+  color: #777;
+}
+
+.categoria {
+  scroll-margin-top: 70px;
+  margin-top: 25px;
+}
+
+.categoria h3 {
+  margin-bottom: 8px;
+}
+
+.produto {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  background: white;
+  border-radius: 8px;
+  padding: 14px 16px;
+  margin-bottom: 8px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+}
+
+.miniatura {
+  flex: 0 0 auto;
+  width: 90px;
+  height: 90px;
+  object-fit: cover;
+  border-radius: 8px;
+  background: #eee;
+}
+
+.info {
+  flex: 1 1 auto;
+}
+
+.produto h4 {
+  margin: 0 0 4px;
+}
+
+.produto p {
+  margin: 0;
+  font-size: 0.9em;
+  color: #555;
+}
+
+.preco {
+  color: var(--cor-principal);
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+.aviso {
+  font-size: 0.85em;
+  color: #777;
+  margin-top: 20px;
+}
+
+/* Rodapé e botão fixo */
+footer {
+  background: var(--cor-escura);
+  color: white;
+  text-align: center;
+  padding: 15px;
+}
+
+.whats-fixo {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  background: #25d366;
+  color: white;
+  padding: 14px 20px;
+  border-radius: 30px;
+  text-decoration: none;
+  font-weight: bold;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.3);
+}
+
+/* Celular */
+@media (max-width: 600px) {
+  .hero h1 {
+    font-size: 1.9em;
+  }
+
+  .produto {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .miniatura {
+    width: 72px;
+    height: 72px;
+  }
+
+  .info {
+    flex: 1 1 150px;
+  }
+
+  .preco {
+    flex-basis: 100%;
+  }
+}
