@@ -52,7 +52,7 @@ a {
 /* Banner */
 .hero {
   background: linear-gradient(rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.7)),
-              url("imagens/banner.jpg") center / cover no-repeat,
+              url("Imagens/banner.jpg") center / cover no-repeat,
               var(--cor-escura);
   color: white;
   text-align: center;
