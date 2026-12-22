@@ -267,3 +267,20 @@ footer {
     flex-basis: 100%;
   }
 }
+
+/* Cardápio em destaque: fotos grandes, sem preços */
+#cardapio { max-width: 1000px; }
+.destaques { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px; }
+.destaques h3 { grid-column: 1 / -1; margin: 0; }
+.destaques .produto { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 0; padding: 0; margin: 0; overflow: hidden; background: var(--cor-escura); color: white; }
+.destaques .miniatura { width: 100%; height: auto; aspect-ratio: 4 / 5; border-radius: 0; }
+.destaques .info { flex: 1 1 auto; padding: 12px 14px 16px; }
+.destaques h4 { color: var(--cor-destaque); font-size: 1.1em; }
+.destaques .produto p { color: #ddd; }
+
+@media (max-width: 600px) {
+  .destaques { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .destaques .info { padding: 10px; }
+  .destaques h4 { font-size: 0.95em; }
+  .destaques .produto p { font-size: 0.8em; }
+}
