@@ -313,3 +313,16 @@ body::before { content: ""; position: fixed; left: 50%; top: 55%; width: min(85v
 /* Botões na frente da marca d'água */
 .pedidos .botao, .eventos-botao { position: relative; z-index: 6; }
 .whats-fixo { z-index: 6; }
+
+/* Galeria de fotos dos eventos */
+.eventos-conteudo { max-width: 1120px; }
+.eventos-fotos { grid-template-columns: repeat(12, 1fr); }
+.eventos-fotos img { border-width: 3px; border-radius: 14px; }
+.eventos-fotos img.foto-grande { grid-column: span 7; grid-row: span 2; aspect-ratio: 1199 / 1312; }
+.eventos-fotos img.foto-media { grid-column: span 5; aspect-ratio: auto; height: 0; min-height: 100%; }
+.eventos-fotos img.foto-chapa { object-position: 50% 44%; }
+.eventos-fotos img.foto-mesa { object-position: 50% 66%; }
+@media (max-width: 600px) {
+  .eventos-fotos img.foto-grande { grid-column: span 12; grid-row: auto; }
+  .eventos-fotos img.foto-media { grid-column: span 12; aspect-ratio: 1 / 1; height: auto; min-height: 0; }
+}
