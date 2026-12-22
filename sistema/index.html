@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>GranBurguer | Sistema</title>
+<style>
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; font-family: Arial, sans-serif; background: #f5f1ea; color: #222; }
+header { background: #1b1b1b; color: #ffb400; padding: 14px 20px; display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; }
+#usuario { color: white; }
+#sair { margin-left: 10px; }
+#telaLogin { max-width: 380px; margin: 40px auto; }
+#telaLogin input { font: inherit; padding: 10px; width: 100%; margin: 4px 0 14px; }
+#entrar { width: 100%; background: #1b7a34; color: white; font-weight: bold; }
+nav { display: flex; gap: 8px; }
+nav button { background: #444; color: white; }
+nav button.ativa { background: #ffb400; color: #1b1b1b; font-weight: bold; }
+#pedido li { flex-wrap: wrap; }
+#pedido input { font: inherit; font-size: 0.9rem; padding: 6px; width: 100%; }
+#cozinha { padding: 16px; max-width: 1500px; margin: auto; }
+.topoCozinha { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.colunas { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.cartoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+.cartao { border: 2px solid #bbb; border-top: 10px solid #1b7a34; border-radius: 8px; padding: 12px; }
+.cartao.atencao { border-top-color: #e69500; }
+.cartao.atrasado { border-color: #c62828; }
+.cartao header { background: none; color: #222; padding: 0; font-weight: bold; font-size: 1.1rem; }
+.cartao li { display: block; font-size: 1.25rem; }
+.cartao em { display: block; color: #b00020; font-weight: bold; font-style: normal; font-size: 1.05rem; }
+.cartao button { width: 100%; background: #1b7a34; color: white; font-weight: bold; font-size: 1.1rem; padding: 14px; }
+.acoes { display: flex; flex-wrap: wrap; gap: 6px; }
+.itens { display: block; color: #555; margin-top: 2px; }
+h1 { margin: 0; font-size: 1.4rem; }
+main { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; padding: 16px; max-width: 1300px; margin: auto; align-items: start; }
+section { background: white; border-radius: 8px; padding: 16px; }
+h2 { margin: 0 0 12px; font-size: 1.15rem; }
+h3 { margin: 18px 0 8px; font-size: 1rem; color: #9a4b00; }
+.grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 8px; }
+button { font: inherit; cursor: pointer; border: 0; border-radius: 6px; padding: 10px; }
+button:disabled { opacity: 0.5; cursor: default; }
+.grade button { background: #fff4d9; border: 1px solid #e8b84a; text-align: left; min-height: 68px; }
+.grade button:hover { background: #ffe5a3; }
+.grade strong { display: block; margin-top: 4px; }
+.comanda { position: sticky; top: 16px; }
+ul { list-style: none; padding: 0; margin: 12px 0; }
+li { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid #eee; }
+li button { background: #eee; padding: 6px 12px; }
+select, .campo { font: inherit; padding: 8px; width: 100%; margin-top: 4px; }
+#areaPedido label { display: block; margin-bottom: 10px; }
+.acoes select, #caixa select { width: auto; margin: 0; }
+#caixa { padding: 16px; max-width: 1300px; margin: auto; }
+#caixa section { margin-bottom: 16px; }
+.resumo { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 16px 0; }
+.resumo div { background: white; border-radius: 8px; padding: 14px; }
+.resumo strong { display: block; font-size: 1.4rem; margin-top: 4px; }
+#dataCaixa { font: inherit; padding: 8px; }
+.total { font-size: 1.3rem; font-weight: bold; }
+#finalizar { width: 100%; background: #1b7a34; color: white; font-weight: bold; }
+.larga { grid-column: 1 / -1; }
+@media (max-width: 800px) { .colunas { grid-template-columns: 1fr; } main { grid-template-columns: 1fr; } .comanda { position: static; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>GranBurguer | Sistema</h1>
+  <nav id="menu" hidden><button id="irPedidos">Pedidos</button><button id="irCozinha">Cozinha</button><button id="irCaixa">Caixa</button></nav>
+  <div id="usuario" hidden><span id="nomeUsuario"></span><button id="sair">Sair</button></div>
+</header>
+
+<section id="telaLogin">
+  <h2>Entrar no sistema</h2>
+  <form id="formLogin">
+    <label>E-mail <input id="email" type="email" autocomplete="username" required></label>
+    <label>Senha <input id="senha" type="password" autocomplete="current-password" required></label>
+    <button id="entrar" disabled>Entrar</button>
+  </form>
+  <p id="avisoLogin" role="status">Conectando...</p>
+</section>
+
+<main id="sistema" hidden>
+  <section id="areaCardapio"><h2>Cardápio</h2><div id="produtos"></div></section>
+  <section class="comanda" id="areaPedido">
+    <h2>Pedido</h2>
+    <label>Tipo
+      <select id="tipo"><option>Balcão</option><option>Mesa</option><option>Entrega</option></select>
+    </label>
+    <label>Nome do cliente
+      <input class="campo" id="cliente" maxlength="60" autocomplete="off">
+    </label>
+    <label id="areaTaxa" hidden>Taxa de entrega (R$) - digite 0 se não houver
+      <input class="campo" id="taxa" inputmode="decimal" placeholder="Ex.: 8,00" autocomplete="off">
+    </label>
+    <ul id="pedido"></ul>
+    <p class="total">Total: <span id="total"></span></p>
+    <button id="finalizar">Finalizar pedido</button>
+    <p id="aviso" role="status"></p>
+  </section>
+  <section class="larga"><h2>Últimos pedidos</h2><p id="avisoLista" role="status"></p><ul id="ultimos"></ul></section>
+</main>
+
+<div id="caixa" hidden>
+  <label>Dia <input id="dataCaixa" type="date"></label>
+  <p id="avisoCaixa" role="status"></p>
+  <div class="resumo" id="resumoCaixa"></div>
+  <section><h2>A receber</h2><ul id="aReceber"></ul></section>
+  <section><h2>Recebidos</h2><ul id="recebidos"></ul></section>
+</div>
+
+<div id="cozinha" hidden>
+  <div class="topoCozinha"><p id="avisoCozinha" role="status"></p><button id="testarSom">Testar som</button></div>
+  <div class="colunas">
+    <section><h2>A preparar (<span id="qtdRecebido">0</span>)</h2><div class="cartoes" id="colRecebido"></div></section>
+    <section><h2>Em preparo (<span id="qtdPreparo">0</span>)</h2><div class="cartoes" id="colPreparo"></div></section>
+  </div>
+</div>
+
+<script>
+// 1. FIREBASE: dados do seu projeto
+const firebaseConfig = {
+  apiKey: "AIzaSyCjeisfS5rMtwJ1e6M6qXgyPvykB_C0ks0",
+  authDomain: "granburguer.firebaseapp.com",
+  projectId: "granburguer",
+  storageBucket: "granburguer.firebasestorage.app",
+  messagingSenderId: "658712911749",
+  appId: "1:658712911749:web:74fe9052e36978ca2c2eec"
+};
+
+// 2. CARDÁPIO: preços em centavos (2990 = R$ 29,90)
+const produtos = [
+  // Entradas
+  { id: 1, categoria: "Entradas", nome: "Batata Frita P", preco: 1190 },
+  { id: 2, categoria: "Entradas", nome: "Batata Gran", preco: 2990 },
+  // Hambúrgueres
+  { id: 3, categoria: "Hambúrgueres", nome: "Gran Burguer", preco: 2490 },
+  { id: 4, categoria: "Hambúrgueres", nome: "Gran Chicken", preco: 2490 },
+  { id: 5, categoria: "Hambúrgueres", nome: "Gran Bacon", preco: 2990 },
+  { id: 6, categoria: "Hambúrgueres", nome: "Gran Salada", preco: 2990 },
+  { id: 7, categoria: "Hambúrgueres", nome: "Super Gran", preco: 3490 },
+  { id: 8, categoria: "Hambúrgueres", nome: "Gran Tropical", preco: 3490 },
+  { id: 9, categoria: "Hambúrgueres", nome: "Gran Cheddar Australiano", preco: 4190 },
+  // Combos
+  { id: 10, categoria: "Combos", nome: "Gran Burguer + Batata Frita 100g", preco: 3190 },
+  { id: 11, categoria: "Combos", nome: "Gran Chicken + Batata Frita 100g", preco: 3190 },
+  { id: 12, categoria: "Combos", nome: "Gran Bacon + Batata Frita 100g", preco: 3690 },
+  { id: 13, categoria: "Combos", nome: "Gran Salada + Batata Frita 100g", preco: 3690 },
+  { id: 14, categoria: "Combos", nome: "Super Gran + Batata Frita 100g", preco: 4190 },
+  { id: 15, categoria: "Combos", nome: "Gran Cheddar Australiano + Batata 100g", preco: 4590 },
+  // Trios
+  { id: 16, categoria: "Trios", nome: "Gran Burguer + Batata + Refri", preco: 3500 },
+  { id: 17, categoria: "Trios", nome: "Gran Bacon + Batata + Refri", preco: 3900 },
+  // Sodas da casa
+  { id: 18, categoria: "Sodas da casa", nome: "Soda Italiana de Maracujá Artesanal 400ml", preco: 1190 },
+  { id: 19, categoria: "Sodas da casa", nome: "Soda Italiana de Morango Artesanal 400ml", preco: 1190 },
+  // Bebidas
+  { id: 20, categoria: "Bebidas", nome: "Água mineral sem gás", preco: 500 },
+  { id: 21, categoria: "Bebidas", nome: "Água mineral com gás", preco: 500 },
+  { id: 22, categoria: "Bebidas", nome: "Coca-Cola KS", preco: 690 },
+  { id: 23, categoria: "Bebidas", nome: "Coca-Cola Zero KS", preco: 690 },
+  { id: 24, categoria: "Bebidas", nome: "Coca-Cola lata 350ml", preco: 690 },
+  { id: 25, categoria: "Bebidas", nome: "Coca-Cola Zero lata 350ml", preco: 690 },
+  { id: 26, categoria: "Bebidas", nome: "Coca-Cola 1 litro", preco: 990 },
+  { id: 27, categoria: "Bebidas", nome: "Coca-Cola Zero 1 litro", preco: 990 },
+  { id: 28, categoria: "Bebidas", nome: "Suco natural 400ml", preco: 1290 },
+  { id: 29, categoria: "Bebidas", nome: "Soda Italiana Maçã Verde 400ml", preco: 1190 },
+  { id: 30, categoria: "Bebidas", nome: "Soda Italiana Cranberry 400ml", preco: 1190 },
+  { id: 31, categoria: "Bebidas", nome: "Cerveja Corona Long Neck", preco: 1190 },
+];
+
+// 3. TELA: cardápio e pedido (funciona mesmo sem o Firebase)
+let pedido = [];
+let salvarNoBanco = null;
+const el = (id) => document.getElementById(id);
+const formatar = (c) => (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+function mostrarCardapio() {
+  for (const categoria of new Set(produtos.map((p) => p.categoria))) {
+    const titulo = document.createElement("h3");
+    titulo.textContent = categoria;
+    const grade = document.createElement("div");
+    grade.className = "grade";
+    for (const p of produtos.filter((x) => x.categoria === categoria)) {
+      const botao = document.createElement("button");
+      const preco = document.createElement("strong");
+      preco.textContent = formatar(p.preco);
+      botao.append(p.nome, preco);
+      botao.onclick = () => adicionar(p);
+      grade.append(botao);
+    }
+    el("produtos").append(titulo, grade);
+  }
+}
+
+function adicionar(p) {
+  const item = pedido.find((i) => i.id === p.id);
+  if (item) item.quantidade++;
+  else pedido.push({ id: p.id, nome: p.nome, preco: p.preco, quantidade: 1 });
+  mostrarPedido();
+}
+
+function remover(id) {
+  const item = pedido.find((i) => i.id === id);
+  item.quantidade--;
+  pedido = pedido.filter((i) => i.quantidade > 0);
+  mostrarPedido();
+}
+
+// Lê a taxa digitada e devolve em centavos. Devolve null se for inválida.
+function lerTaxa() {
+  if (el("tipo").value !== "Entrega") return 0;
+  let texto = el("taxa").value.replace("R$", "").trim();
+  if (texto.includes(",")) texto = texto.replaceAll(".", "").replace(",", ".");
+  return /^\d{1,4}(\.\d{1,2})?$/.test(texto) ? Math.round(Number(texto) * 100) : null;
+}
+
+const calcularTotal = () => pedido.reduce((s, i) => s + i.preco * i.quantidade, 0) + (lerTaxa() ?? 0);
+
+el("tipo").onchange = () => {
+  el("areaTaxa").hidden = el("tipo").value !== "Entrega";
+  mostrarPedido();
+};
+el("taxa").oninput = () => { el("total").textContent = formatar(calcularTotal()); };
+
+function limparPedido() {
+  pedido = [];
+  el("cliente").value = "";
+  el("taxa").value = "";
+  el("tipo").value = "Balcão";
+  el("areaTaxa").hidden = true;
+}
+
+function mostrarPedido() {
+  el("pedido").innerHTML = "";
+  for (const i of pedido) {
+    const linha = document.createElement("li");
+    const texto = document.createElement("span");
+    texto.textContent = `${i.quantidade}x ${i.nome} | ${formatar(i.preco * i.quantidade)}`;
+    const menos = document.createElement("button");
+    menos.textContent = "−";
+    menos.setAttribute("aria-label", "Remover um " + i.nome);
+    menos.onclick = () => remover(i.id);
+    // Observação para a cozinha, por item (ex.: sem cebola)
+    const obs = document.createElement("input");
+    obs.placeholder = "Observação (ex.: sem cebola)";
+    obs.maxLength = 120;
+    obs.value = i.obs || "";
+    obs.setAttribute("aria-label", "Observação de " + i.nome);
+    obs.oninput = () => { i.obs = obs.value; };
+    linha.append(texto, menos, obs);
+    el("pedido").append(linha);
+  }
+  el("total").textContent = formatar(calcularTotal());
+  el("finalizar").disabled = pedido.length === 0 || !salvarNoBanco;
+}
+
+// 4. PERMISSÕES: o que cada função pode fazer na tela.
+// Quem garante isso de verdade são as regras do Firestore.
+const nomesFuncoes = { gerente: "Gerente", atendente: "Atendente/caixa", cozinha: "Cozinha" };
+const podeCriar = ["gerente", "atendente"];
+const podeCancelar = ["gerente"];
+const podeVerCozinha = ["gerente", "cozinha"];
+const podeReceber = ["gerente", "atendente"];
+const podeCorrigirPagamento = ["gerente"];
+const formasPagamento = { credito: "Crédito", debito: "Débito", pix: "Pix" };
+const proximaEtapa = {
+  "recebido":   { situacao: "em preparo", botao: "Iniciar preparo", quem: ["gerente", "cozinha"] },
+  "em preparo": { situacao: "pronto",     botao: "Marcar pronto",   quem: ["gerente", "cozinha"] },
+  "pronto":     { situacao: "entregue",   botao: "Marcar entregue", quem: ["gerente", "atendente"] },
+};
+
+// 5. LOGIN E BANCO
+let usuario = null;            // { uid, nome, funcao } de quem está logado
+let mudarSituacao = null;
+let pararDeOuvir = null;
+let pararCozinha = null;
+let pararCaixa = null;
+let ouvirCaixa = null;
+let receber = null;
+
+const mensagensLogin = {
+  "auth/invalid-credential": "E-mail ou senha incorretos.",
+  "auth/invalid-email": "E-mail inválido.",
+  "auth/user-disabled": "Este usuário foi desativado.",
+  "auth/too-many-requests": "Muitas tentativas. Aguarde alguns minutos.",
+  "auth/network-request-failed": "Sem conexão com a internet.",
+  "auth/operation-not-allowed": "Ative o login por E-mail/senha no Firebase.",
+  "auth/configuration-not-found": "Ative o Authentication no Firebase.",
+};
+
+function mostrarLogin() {
+  if (pararDeOuvir) pararDeOuvir();
+  if (pararCozinha) pararCozinha();
+  if (pararCaixa) pararCaixa();
+  pararCaixa = null;
+  ouvirCaixa = null;
+  receber = null;
+  mostrarCaixa([]);
+  pararDeOuvir = null;
+  pararCozinha = null;
+  filaCozinha = [];
+  mostrarCozinha();
+  usuario = null;
+  salvarNoBanco = null;
+  mudarSituacao = null;
+  limparPedido();
+  el("ultimos").innerHTML = "";
+  el("aviso").textContent = "";
+  el("avisoLista").textContent = "";
+  el("avisoCozinha").textContent = "";
+  el("avisoCaixa").textContent = "";
+  el("menu").hidden = true;
+  el("caixa").hidden = true;
+  el("cozinha").hidden = true;
+  el("sistema").hidden = true;
+  el("usuario").hidden = true;
+  el("telaLogin").hidden = false;
+  el("entrar").disabled = false;
+  mostrarPedido();
+}
+
+function mostrarSistema() {
+  const cria = podeCriar.includes(usuario.funcao);
+  el("nomeUsuario").textContent = `${usuario.nome} (${nomesFuncoes[usuario.funcao]})`;
+  el("areaCardapio").hidden = !cria;
+  el("areaPedido").hidden = !cria;
+  el("telaLogin").hidden = true;
+  el("usuario").hidden = false;
+  el("irPedidos").hidden = !cria;
+  el("irCozinha").hidden = !podeVerCozinha.includes(usuario.funcao);
+  el("irCaixa").hidden = !podeReceber.includes(usuario.funcao);
+  el("menu").hidden = usuario.funcao === "cozinha";
+  abrirTela(cria ? "sistema" : "cozinha");
+  el("avisoLogin").textContent = "";
+  mostrarPedido();
+}
+
+function abrirTela(nome) {
+  el("sistema").hidden = nome !== "sistema";
+  el("cozinha").hidden = nome !== "cozinha";
+  el("caixa").hidden = nome !== "caixa";
+  el("irPedidos").classList.toggle("ativa", nome === "sistema");
+  el("irCozinha").classList.toggle("ativa", nome === "cozinha");
+  el("irCaixa").classList.toggle("ativa", nome === "caixa");
+}
+el("irPedidos").onclick = () => abrirTela("sistema");
+el("irCozinha").onclick = () => abrirTela("cozinha");
+el("irCaixa").onclick = () => {
+  el("dataCaixa").value = diaDeHoje();
+  ouvirCaixa();
+  abrirTela("caixa");
+};
+
+// Código curto para a equipe identificar o pedido
+const codigo = (id) => "#" + id.slice(0, 4).toUpperCase();
+
+// Lista para registrar (ou, no caso do gerente, corrigir) o pagamento
+function criarRecebimento(id, p, aviso) {
+  const lista = document.createElement("select");
+  lista.setAttribute("aria-label", "Pagamento do pedido " + codigo(id));
+  lista.append(new Option(p.pagamento ? "Corrigir pagamento" : "Receber", ""));
+  for (const [forma, nome] of Object.entries(formasPagamento)) {
+    if (p.pagamento?.forma !== forma) lista.append(new Option(nome, forma));
+  }
+  lista.onchange = async () => {
+    const forma = lista.value;
+    lista.value = "";
+    if (!forma || !confirm(`Confirmar ${formatar(p.total)} em ${formasPagamento[forma]}?`)) return;
+    lista.disabled = true;
+    el(aviso).textContent = "";
+    try {
+      await receber(id, forma, p.total);
+    } catch (erro) {
+      console.error(erro);
+      el(aviso).textContent = "Não foi possível registrar o pagamento: " + (erro.code || erro.message);
+    }
+    lista.disabled = false;
+  };
+  return lista;
+}
+
+const podeMexerNoPagamento = (p) => p.situacao !== "cancelado"
+  && (p.pagamento ? podeCorrigirPagamento : podeReceber).includes(usuario.funcao);
+
+function criarBotao(texto, acao, aviso = "avisoLista") {
+  const botao = document.createElement("button");
+  botao.textContent = texto;
+  botao.onclick = async () => {
+    botao.disabled = true;
+    el(aviso).textContent = "";
+    try {
+      await acao();
+    } catch (erro) {
+      console.error(erro);
+      el(aviso).textContent = "Não foi possível alterar o pedido: " + (erro.code || erro.message);
+    }
+    botao.disabled = false;
+  };
+  return botao;
+}
+
+function mostrarUltimos(docs) {
+  el("ultimos").innerHTML = "";
+  for (const d of docs) {
+    const p = d.data({ serverTimestamps: "estimate" });
+    const hora = p.criadoEm.toDate().toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+    const linha = document.createElement("li");
+    const texto = document.createElement("span");
+    const itens = document.createElement("small");
+    const acoes = document.createElement("div");
+    const autor = p.criadoPor ? ` | por ${p.criadoPor.nome}` : "";
+    texto.textContent = `${codigo(d.id)}${p.cliente ? ` ${p.cliente}` : ""} | ${hora} | ${p.tipo} | ${formatar(p.total)} | ${p.situacao} | ${p.pagamento ? `pago (${formasPagamento[p.pagamento.forma]})` : "não pago"}${autor}`;
+    itens.className = "itens";
+    itens.textContent = p.itens.map((i) => `${i.quantidade}x ${i.nome}${i.obs ? ` (${i.obs})` : ""}`).join(", ");
+    texto.append(itens);
+    acoes.className = "acoes";
+    if (podeMexerNoPagamento(p)) acoes.append(criarRecebimento(d.id, p, "avisoLista"));
+    const etapa = proximaEtapa[p.situacao];
+    if (etapa && etapa.quem.includes(usuario.funcao)) {
+      acoes.append(criarBotao(etapa.botao, () => mudarSituacao(d.id, etapa.situacao)));
+    }
+    if (etapa && podeCancelar.includes(usuario.funcao)) {
+      acoes.append(criarBotao("Cancelar", async () => {
+        const alerta = p.pagamento ? " Ele já foi pago: faça o estorno na maquininha ou no Pix." : "";
+        if (confirm("Cancelar este pedido?" + alerta)) await mudarSituacao(d.id, "cancelado");
+      }));
+    }
+    linha.append(texto, acoes);
+    el("ultimos").append(linha);
+  }
+}
+
+// 6. COZINHA: pedidos recebidos e em preparo, do mais antigo para o mais novo
+const minutosAtencao = 15;   // faixa laranja
+const minutosAtraso = 25;    // borda vermelha
+let filaCozinha = [];
+let audio = null;
+
+function tocarSom() {
+  try {
+    audio = audio || new AudioContext();
+    audio.resume();
+    for (const inicio of [0, 0.3]) {
+      const nota = audio.createOscillator();
+      const volume = audio.createGain();
+      nota.frequency.value = 880;
+      volume.gain.value = 0.3;
+      nota.connect(volume).connect(audio.destination);
+      nota.start(audio.currentTime + inicio);
+      nota.stop(audio.currentTime + inicio + 0.2);
+    }
+  } catch (erro) { console.error(erro); }
+}
+el("testarSom").onclick = tocarSom;
+
+function atualizarTempos() {
+  for (const cartao of document.querySelectorAll(".cartao")) {
+    const min = Math.max(0, Math.floor((Date.now() - Number(cartao.dataset.criado)) / 60000));
+    cartao.querySelector(".tempo").textContent = min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60} min`;
+    cartao.classList.toggle("atencao", min >= minutosAtencao);
+    cartao.classList.toggle("atrasado", min >= minutosAtraso);
+  }
+}
+setInterval(atualizarTempos, 15000);
+
+function mostrarCozinha() {
+  const colunas = { "recebido": ["colRecebido", "qtdRecebido"], "em preparo": ["colPreparo", "qtdPreparo"] };
+  for (const [situacao, [coluna, contador]] of Object.entries(colunas)) {
+    const lista = filaCozinha.filter((p) => p.situacao === situacao);
+    el(contador).textContent = lista.length;
+    el(coluna).innerHTML = "";
+    for (const p of lista) {
+      const cartao = document.createElement("article");
+      cartao.className = "cartao";
+      cartao.dataset.criado = p.criado;
+      const topo = document.createElement("header");
+      const nome = document.createElement("span");
+      nome.textContent = `${codigo(p.id)} ${p.cliente} | ${p.tipo}`;
+      const tempo = document.createElement("span");
+      tempo.className = "tempo";
+      topo.append(nome, tempo);
+      const itens = document.createElement("ul");
+      for (const i of p.itens) {
+        const linha = document.createElement("li");
+        linha.textContent = `${i.quantidade}x ${i.nome}`;
+        if (i.obs) {
+          const obs = document.createElement("em");
+          obs.textContent = i.obs;
+          linha.append(obs);
+        }
+        itens.append(linha);
+      }
+      const etapa = proximaEtapa[situacao];
+      cartao.append(topo, itens, criarBotao(etapa.botao, () => mudarSituacao(p.id, etapa.situacao), "avisoCozinha"));
+      el(coluna).append(cartao);
+    }
+  }
+  atualizarTempos();
+}
+
+function ouvirCozinha(f, pedidos) {
+  let conhecidos = null;
+  return f.onSnapshot(f.query(pedidos, f.where("situacao", "in", ["recebido", "em preparo"])), (r) => {
+    filaCozinha = r.docs.map((d) => {
+      const p = d.data({ serverTimestamps: "estimate" });
+      return { id: d.id, cliente: p.cliente || "", tipo: p.tipo, itens: p.itens, situacao: p.situacao, criado: p.criadoEm.toDate().getTime() };
+    }).sort((x, y) => x.criado - y.criado);
+    const chegou = conhecidos && filaCozinha.some((p) => p.situacao === "recebido" && !conhecidos.has(p.id));
+    conhecidos = new Set(filaCozinha.map((p) => p.id));
+    mostrarCozinha();
+    if (chegou && !el("cozinha").hidden) tocarSom();
+  }, (erro) => { el("avisoCozinha").textContent = "Erro ao ler os pedidos: " + erro.code; });
+}
+
+// 7. CAIXA: pedidos do dia, somados por forma de pagamento.
+// O dia do caixa vira às 5h, para a madrugada contar no dia anterior.
+const horaDaVirada = 5;
+
+function diaDeHoje() {
+  const d = new Date();
+  d.setHours(d.getHours() - horaDaVirada);
+  return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
+}
+
+function limitesDoDia(texto) {
+  const [ano, mes, dia] = texto.split("-").map(Number);
+  return [new Date(ano, mes - 1, dia, horaDaVirada), new Date(ano, mes - 1, dia + 1, horaDaVirada)];
+}
+el("dataCaixa").onchange = () => { if (el("dataCaixa").value) ouvirCaixa(); };
+
+function mostrarCaixa(lista) {
+  const validos = lista.filter((p) => p.situacao !== "cancelado");
+  const pagos = validos.filter((p) => p.pagamento);
+  const abertos = validos.filter((p) => !p.pagamento);
+  const estornos = lista.filter((p) => p.situacao === "cancelado" && p.pagamento);
+  const somar = (l) => l.reduce((s, p) => s + p.total, 0);
+
+  el("resumoCaixa").innerHTML = "";
+  const quadro = (titulo, valor) => {
+    const caixa = document.createElement("div");
+    const numero = document.createElement("strong");
+    numero.textContent = formatar(valor);
+    caixa.append(titulo, numero);
+    el("resumoCaixa").append(caixa);
+  };
+  quadro(`Total recebido (${pagos.length})`, somar(pagos));
+  for (const [forma, nome] of Object.entries(formasPagamento)) {
+    const l = pagos.filter((p) => p.pagamento.forma === forma);
+    quadro(`${nome} (${l.length})`, somar(l));
+  }
+  quadro(`A receber (${abertos.length})`, somar(abertos));
+  quadro("Taxas de entrega recebidas", pagos.reduce((s, p) => s + (p.taxaEntrega || 0), 0));
+  if (estornos.length) quadro(`Cancelados já pagos: conferir estorno (${estornos.length})`, somar(estornos));
+
+  for (const [destino, pedidosDaLista] of [["aReceber", abertos], ["recebidos", pagos]]) {
+    el(destino).innerHTML = "";
+    if (!pedidosDaLista.length) el(destino).append("Nenhum pedido.");
+    for (const p of pedidosDaLista) {
+      const linha = document.createElement("li");
+      const texto = document.createElement("span");
+      const pago = p.pagamento ? ` | ${formasPagamento[p.pagamento.forma]} | recebido por ${p.pagamento.por.nome}` : "";
+      texto.textContent = `${codigo(p.id)} ${p.cliente || ""} | ${p.tipo} | ${formatar(p.total)} | ${p.situacao}${pago}`;
+      linha.append(texto);
+      if (podeMexerNoPagamento(p)) linha.append(criarRecebimento(p.id, p, "avisoCaixa"));
+      el(destino).append(linha);
+    }
+  }
+}
+
+function criarOuvinteCaixa(f, pedidos) {
+  return () => {
+    if (pararCaixa) pararCaixa();
+    mostrarCaixa([]);
+    el("avisoCaixa").textContent = "";
+    const [inicio, fim] = limitesDoDia(el("dataCaixa").value);
+    pararCaixa = f.onSnapshot(
+      f.query(pedidos, f.where("criadoEm", ">=", inicio), f.where("criadoEm", "<", fim), f.orderBy("criadoEm", "desc")),
+      (r) => mostrarCaixa(r.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) }))),
+      (erro) => { el("avisoCaixa").textContent = "Erro ao ler o caixa: " + erro.code; });
+  };
+}
+
+// 8. CONEXÃO
+async function conectar() {
+  try {
+    const base = "https://www.gstatic.com/firebasejs/13.5.1/";
+    const { initializeApp } = await import(base + "firebase-app.js");
+    const a = await import(base + "firebase-auth.js");
+    const f = await import(base + "firebase-firestore.js");
+    const app = initializeApp(firebaseConfig);
+    // O login vale até fechar a aba do navegador
+    const auth = a.initializeAuth(app, { persistence: a.browserSessionPersistence });
+    const banco = f.getFirestore(app);
+    const pedidos = f.collection(banco, "pedidos");
+
+    el("formLogin").onsubmit = async (evento) => {
+      evento.preventDefault();
+      el("entrar").disabled = true;
+      el("avisoLogin").textContent = "Entrando...";
+      try {
+        await a.signInWithEmailAndPassword(auth, el("email").value.trim(), el("senha").value);
+      } catch (erro) {
+        console.error(erro);
+        el("avisoLogin").textContent = mensagensLogin[erro.code] || "Não foi possível entrar: " + erro.code;
+        el("entrar").disabled = false;
+      }
+      el("senha").value = "";
+    };
+
+    el("sair").onclick = () => a.signOut(auth);
+
+    a.onAuthStateChanged(auth, async (conta) => {
+      mostrarLogin();
+      if (!conta) {
+        if (["Conectando...", "Entrando..."].includes(el("avisoLogin").textContent)) el("avisoLogin").textContent = "";
+        return;
+      }
+      el("entrar").disabled = true;
+      try {
+        const ficha = await f.getDoc(f.doc(banco, "equipe", conta.uid));
+        if (auth.currentUser?.uid !== conta.uid) return;
+        const dados = ficha.data();
+        if (!dados || dados.ativo !== true || !nomesFuncoes[dados.funcao] || !dados.nome) {
+          el("avisoLogin").textContent = "Usuário sem ficha válida na coleção equipe. Fale com o gerente.";
+          await a.signOut(auth);
+          return;
+        }
+        usuario = { uid: conta.uid, nome: dados.nome, funcao: dados.funcao };
+      } catch (erro) {
+        console.error(erro);
+        el("avisoLogin").textContent = "Não foi possível ler a sua ficha: " + (erro.code || erro.message);
+        await a.signOut(auth);
+        return;
+      }
+      const autor = { uid: usuario.uid, nome: usuario.nome };
+      salvarNoBanco = (dados) => f.addDoc(pedidos, { ...dados, criadoPor: autor, criadoEm: f.serverTimestamp() });
+      mudarSituacao = (id, situacao) => f.updateDoc(f.doc(banco, "pedidos", id), { situacao, alteradoPor: autor, alteradoEm: f.serverTimestamp() });
+      receber = (id, forma, valor) => f.updateDoc(f.doc(banco, "pedidos", id), { pagamento: { forma, valor, por: autor, em: f.serverTimestamp() } });
+      ouvirCaixa = criarOuvinteCaixa(f, pedidos);
+      mostrarSistema();
+      if (podeVerCozinha.includes(usuario.funcao)) pararCozinha = ouvirCozinha(f, pedidos);
+      if (podeCriar.includes(usuario.funcao)) pararDeOuvir = f.onSnapshot(f.query(pedidos, f.orderBy("criadoEm", "desc"), f.limit(20)),
+        (r) => mostrarUltimos(r.docs),
+        (erro) => { el("avisoLista").textContent = "Erro ao ler os pedidos: " + erro.code; });
+    });
+  } catch (erro) {
+    console.error(erro);
+    el("avisoLogin").textContent = "Não foi possível conectar ao Firebase: " + erro.message;
+  }
+}
+
+el("finalizar").onclick = async () => {
+  const cliente = el("cliente").value.trim();
+  const taxaEntrega = lerTaxa();
+  if (!cliente) {
+    el("aviso").textContent = "Informe o nome do cliente.";
+    el("cliente").focus();
+    return;
+  }
+  if (taxaEntrega === null) {
+    el("aviso").textContent = "Informe a taxa de entrega, por exemplo 8,00. Digite 0 se não houver.";
+    el("taxa").focus();
+    return;
+  }
+  const dados = { cliente, taxaEntrega, tipo: el("tipo").value, itens: pedido.map(({ obs, ...i }) => (obs?.trim() ? { ...i, obs: obs.trim() } : i)), total: calcularTotal(), situacao: "recebido" };
+  el("finalizar").disabled = true;
+  el("aviso").textContent = "Salvando...";
+  try {
+    await salvarNoBanco(dados);
+    limparPedido();
+    el("aviso").textContent = "Pedido salvo!";
+  } catch (erro) {
+    console.error(erro);
+    el("aviso").textContent = "Não foi possível salvar: " + (erro.code || erro.message);
+  }
+  mostrarPedido();
+};
+
+mostrarCardapio();
+mostrarPedido();
+conectar();
+</script>
+</body>
+</html>
