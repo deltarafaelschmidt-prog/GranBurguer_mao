@@ -300,3 +300,9 @@ footer {
   .eventos h2 { font-size: 1.6em; }
   .eventos-fotos { gap: 6px; }
 }
+
+/* Foto do topo */
+.hero { background: var(--cor-escura); padding: 0 0 28px; }
+.banner-topo { display: block; width: 100%; max-width: 1200px; height: auto; margin: 0 auto 22px; }
+.pedidos { padding: 0 16px; }
+.so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
