@@ -15,7 +15,7 @@ header { background: #1b1b1b; color: #ffb400; padding: 14px 20px; display: flex;
 #telaLogin { max-width: 380px; margin: 40px auto; }
 #telaLogin input { font: inherit; padding: 10px; width: 100%; margin: 4px 0 14px; }
 #entrar { width: 100%; background: #1b7a34; color: white; font-weight: bold; }
-nav { display: flex; gap: 8px; }
+nav { display: flex; flex-wrap: wrap; gap: 8px; }
 nav button { background: #444; color: white; }
 nav button.ativa { background: #ffb400; color: #1b1b1b; font-weight: bold; }
 #pedido li { flex-wrap: wrap; }
@@ -60,13 +60,26 @@ select, .campo { font: inherit; padding: 8px; width: 100%; margin-top: 4px; }
 .total { font-size: 1.3rem; font-weight: bold; }
 #finalizar { width: 100%; background: #1b7a34; color: white; font-weight: bold; }
 .larga { grid-column: 1 / -1; }
+#caixa input, #relatorios input, #relatorios select { font: inherit; padding: 8px; }
+#relatorios { padding: 16px; max-width: 1300px; margin: auto; }
+#relatorios section { margin-bottom: 16px; }
+.linhaForm { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 10px; }
+.linhaForm label { display: grid; gap: 4px; }
+.verde { background: #1b7a34; color: white; font-weight: bold; }
+.duas { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.rolagem { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid #eee; }
+th:not(:first-child), td:not(:first-child) { text-align: right; }
+.negativo { color: #b00020; }
+.anulada { text-decoration: line-through; color: #777; }
 @media (max-width: 800px) { .colunas { grid-template-columns: 1fr; } main { grid-template-columns: 1fr; } .comanda { position: static; } }
 </style>
 </head>
 <body>
 <header>
   <h1>GranBurguer | Sistema</h1>
-  <nav id="menu" hidden><button id="irPedidos">Pedidos</button><button id="irCozinha">Cozinha</button><button id="irCaixa">Caixa</button></nav>
+  <nav id="menu" hidden><button id="irPedidos">Pedidos</button><button id="irCozinha">Cozinha</button><button id="irCaixa">Caixa</button><button id="irRelatorios">Relatórios</button></nav>
   <div id="usuario" hidden><span id="nomeUsuario"></span><button id="sair">Sair</button></div>
 </header>
 
@@ -98,7 +111,13 @@ select, .campo { font: inherit; padding: 8px; width: 100%; margin-top: 4px; }
     <button id="finalizar">Finalizar pedido</button>
     <p id="aviso" role="status"></p>
   </section>
-  <section class="larga"><h2>Últimos pedidos</h2><p id="avisoLista" role="status"></p><ul id="ultimos"></ul></section>
+  <section class="larga">
+    <h2>Pedidos em aberto (<span id="qtdAbertos">0</span>)</h2>
+    <p id="avisoLista" role="status"></p>
+    <ul id="ultimos"></ul>
+    <button id="verConcluidos" aria-expanded="false">Ver concluídos</button>
+    <ul id="concluidos" hidden></ul>
+  </section>
 </main>
 
 <div id="caixa" hidden>
@@ -107,6 +126,55 @@ select, .campo { font: inherit; padding: 8px; width: 100%; margin-top: 4px; }
   <div class="resumo" id="resumoCaixa"></div>
   <section><h2>A receber</h2><ul id="aReceber"></ul></section>
   <section><h2>Recebidos</h2><ul id="recebidos"></ul></section>
+  <section id="areaFechamento" hidden>
+    <h2>Fechamento do caixa</h2>
+    <p>Digite o que a maquininha e o Pix mostram neste dia. Se não houve venda em uma forma, digite 0.</p>
+    <form id="formFechamento">
+      <div class="linhaForm">
+        <label>Crédito (R$) <input id="fechaCredito" inputmode="decimal" autocomplete="off"></label>
+        <label>Débito (R$) <input id="fechaDebito" inputmode="decimal" autocomplete="off"></label>
+        <label>Pix (R$) <input id="fechaPix" inputmode="decimal" autocomplete="off"></label>
+        <label>Observação <input id="fechaObs" maxlength="200" autocomplete="off"></label>
+        <button class="verde" id="fechar">Fechar o caixa</button>
+      </div>
+    </form>
+    <p id="avisoFechamento" role="status"></p>
+    <div id="fechamentosDoDia"></div>
+  </section>
+</div>
+
+<div id="relatorios" hidden>
+  <section>
+    <h2>Período</h2>
+    <div class="linhaForm">
+      <button data-periodo="hoje">Hoje</button><button data-periodo="semana">Últimos 7 dias</button>
+      <button data-periodo="mes">Este mês</button><button data-periodo="anterior">Mês passado</button>
+    </div>
+    <div class="linhaForm">
+      <label>De <input id="relDe" type="date"></label>
+      <label>Até <input id="relAte" type="date"></label>
+      <button class="verde" id="gerar">Gerar relatório</button>
+      <button id="baixarPedidos" disabled>Baixar pedidos (planilha)</button>
+      <button id="baixarDespesas" disabled>Baixar despesas (planilha)</button>
+    </div>
+    <p id="avisoRelatorio" role="status"></p>
+  </section>
+  <div class="resumo" id="resumoRelatorio"></div>
+  <section>
+    <h2>Despesas</h2>
+    <form id="formDespesa">
+      <div class="linhaForm">
+        <label>Dia <input id="despDia" type="date" required></label>
+        <label>Categoria <select id="despCategoria"></select></label>
+        <label>Descrição <input id="despDescricao" maxlength="100" autocomplete="off" required></label>
+        <label>Valor (R$) <input id="despValor" inputmode="decimal" placeholder="Ex.: 150,00" autocomplete="off" required></label>
+        <button class="verde" id="salvarDespesa">Registrar despesa</button>
+      </div>
+    </form>
+    <p id="avisoDespesa" role="status"></p>
+    <ul id="listaDespesas"></ul>
+  </section>
+  <div class="duas" id="tabelas"></div>
 </div>
 
 <div id="cozinha" hidden>
@@ -207,13 +275,13 @@ function remover(id) {
   mostrarPedido();
 }
 
-// Lê a taxa digitada e devolve em centavos. Devolve null se for inválida.
-function lerTaxa() {
-  if (el("tipo").value !== "Entrega") return 0;
-  let texto = el("taxa").value.replace("R$", "").trim();
+// Lê um valor em reais e devolve em centavos. Devolve null se for inválido.
+function lerValor(digitado) {
+  let texto = digitado.replace("R$", "").trim();
   if (texto.includes(",")) texto = texto.replaceAll(".", "").replace(",", ".");
-  return /^\d{1,4}(\.\d{1,2})?$/.test(texto) ? Math.round(Number(texto) * 100) : null;
+  return /^\d{1,6}(\.\d{1,2})?$/.test(texto) ? Math.round(Number(texto) * 100) : null;
 }
+const lerTaxa = () => (el("tipo").value === "Entrega" ? lerValor(el("taxa").value) : 0);
 
 const calcularTotal = () => pedido.reduce((s, i) => s + i.preco * i.quantidade, 0) + (lerTaxa() ?? 0);
 
@@ -263,6 +331,7 @@ const podeCancelar = ["gerente"];
 const podeVerCozinha = ["gerente", "cozinha"];
 const podeReceber = ["gerente", "atendente"];
 const podeCorrigirPagamento = ["gerente"];
+const podeVerRelatorios = ["gerente"];   // relatórios, despesas e fechamento
 const formasPagamento = { credito: "Crédito", debito: "Débito", pix: "Pix" };
 const proximaEtapa = {
   "recebido":   { situacao: "em preparo", botao: "Iniciar preparo", quem: ["gerente", "cozinha"] },
@@ -278,6 +347,8 @@ let pararCozinha = null;
 let pararCaixa = null;
 let ouvirCaixa = null;
 let receber = null;
+let bancoGerente = null;       // funções de relatório, despesa e fechamento
+let pararFechamentos = null;
 
 const mensagensLogin = {
   "auth/invalid-credential": "E-mail ou senha incorretos.",
@@ -296,6 +367,10 @@ function mostrarLogin() {
   pararCaixa = null;
   ouvirCaixa = null;
   receber = null;
+  if (pararFechamentos) pararFechamentos();
+  pararFechamentos = null;
+  bancoGerente = null;
+  limparGerencia();
   mostrarCaixa([]);
   pararDeOuvir = null;
   pararCozinha = null;
@@ -305,13 +380,17 @@ function mostrarLogin() {
   salvarNoBanco = null;
   mudarSituacao = null;
   limparPedido();
-  el("ultimos").innerHTML = "";
+  pedidosAbertos = [];
+  pedidosRecentes = [];
+  mostrarConcluidos(false);
+  mostrarListas();
   el("aviso").textContent = "";
   el("avisoLista").textContent = "";
   el("avisoCozinha").textContent = "";
   el("avisoCaixa").textContent = "";
   el("menu").hidden = true;
   el("caixa").hidden = true;
+  el("relatorios").hidden = true;
   el("cozinha").hidden = true;
   el("sistema").hidden = true;
   el("usuario").hidden = true;
@@ -330,6 +409,9 @@ function mostrarSistema() {
   el("irPedidos").hidden = !cria;
   el("irCozinha").hidden = !podeVerCozinha.includes(usuario.funcao);
   el("irCaixa").hidden = !podeReceber.includes(usuario.funcao);
+  const gerencia = podeVerRelatorios.includes(usuario.funcao);
+  el("irRelatorios").hidden = !gerencia;
+  el("areaFechamento").hidden = !gerencia;
   el("menu").hidden = usuario.funcao === "cozinha";
   abrirTela(cria ? "sistema" : "cozinha");
   el("avisoLogin").textContent = "";
@@ -340,6 +422,8 @@ function abrirTela(nome) {
   el("sistema").hidden = nome !== "sistema";
   el("cozinha").hidden = nome !== "cozinha";
   el("caixa").hidden = nome !== "caixa";
+  el("relatorios").hidden = nome !== "relatorios";
+  el("irRelatorios").classList.toggle("ativa", nome === "relatorios");
   el("irPedidos").classList.toggle("ativa", nome === "sistema");
   el("irCozinha").classList.toggle("ativa", nome === "cozinha");
   el("irCaixa").classList.toggle("ativa", nome === "caixa");
@@ -350,6 +434,11 @@ el("irCaixa").onclick = () => {
   el("dataCaixa").value = diaDeHoje();
   ouvirCaixa();
   abrirTela("caixa");
+};
+el("irRelatorios").onclick = () => {
+  abrirTela("relatorios");
+  el("despDia").value = diaDeHoje();
+  escolherPeriodo("hoje");
 };
 
 // Código curto para a equipe identificar o pedido
@@ -383,7 +472,7 @@ function criarRecebimento(id, p, aviso) {
 const podeMexerNoPagamento = (p) => p.situacao !== "cancelado"
   && (p.pagamento ? podeCorrigirPagamento : podeReceber).includes(usuario.funcao);
 
-function criarBotao(texto, acao, aviso = "avisoLista") {
+function criarBotao(texto, acao, aviso = "avisoLista", oQue = "alterar o pedido") {
   const botao = document.createElement("button");
   botao.textContent = texto;
   botao.onclick = async () => {
@@ -393,15 +482,38 @@ function criarBotao(texto, acao, aviso = "avisoLista") {
       await acao();
     } catch (erro) {
       console.error(erro);
-      el(aviso).textContent = "Não foi possível alterar o pedido: " + (erro.code || erro.message);
+      el(aviso).textContent = `Não foi possível ${oQue}: ` + (erro.code || erro.message);
     }
     botao.disabled = false;
   };
   return botao;
 }
 
-function mostrarUltimos(docs) {
-  el("ultimos").innerHTML = "";
+// Em aberto: ainda não entregue, ou entregue e não pago.
+let pedidosAbertos = [];    // todos os que ainda não foram entregues
+let pedidosRecentes = [];   // os 50 mais novos, em qualquer situação
+
+function mostrarListas() {
+  const todos = new Map([...pedidosRecentes, ...pedidosAbertos].map((d) => [d.id, d]));
+  const lista = [...todos.values()].map((d) => ({ d, p: d.data({ serverTimestamps: "estimate" }) }))
+    .sort((x, y) => y.p.criadoEm.toMillis() - x.p.criadoEm.toMillis());
+  const emAberto = ({ p }) => p.situacao !== "cancelado" && (p.situacao !== "entregue" || !p.pagamento);
+  const abertos = lista.filter(emAberto);
+  el("qtdAbertos").textContent = abertos.length;
+  preencherLista("ultimos", abertos.map((x) => x.d));
+  preencherLista("concluidos", lista.filter((x) => !emAberto(x)).map((x) => x.d));
+}
+
+function mostrarConcluidos(ver) {
+  el("concluidos").hidden = !ver;
+  el("verConcluidos").textContent = ver ? "Esconder concluídos" : "Ver concluídos";
+  el("verConcluidos").setAttribute("aria-expanded", ver);
+}
+el("verConcluidos").onclick = () => mostrarConcluidos(el("concluidos").hidden);
+
+function preencherLista(destino, docs) {
+  el(destino).innerHTML = "";
+  if (!docs.length) el(destino).append("Nenhum pedido.");
   for (const d of docs) {
     const p = d.data({ serverTimestamps: "estimate" });
     const hora = p.criadoEm.toDate().toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
@@ -427,7 +539,7 @@ function mostrarUltimos(docs) {
       }));
     }
     linha.append(texto, acoes);
-    el("ultimos").append(linha);
+    el(destino).append(linha);
   }
 }
 
@@ -529,6 +641,8 @@ function limitesDoDia(texto) {
 }
 el("dataCaixa").onchange = () => { if (el("dataCaixa").value) ouvirCaixa(); };
 
+let doSistema = { credito: 0, debito: 0, pix: 0 };   // recebido no dia, por forma
+
 function mostrarCaixa(lista) {
   const validos = lista.filter((p) => p.situacao !== "cancelado");
   const pagos = validos.filter((p) => p.pagamento);
@@ -548,6 +662,7 @@ function mostrarCaixa(lista) {
   for (const [forma, nome] of Object.entries(formasPagamento)) {
     const l = pagos.filter((p) => p.pagamento.forma === forma);
     quadro(`${nome} (${l.length})`, somar(l));
+    doSistema[forma] = somar(l);
   }
   quadro(`A receber (${abertos.length})`, somar(abertos));
   quadro("Taxas de entrega recebidas", pagos.reduce((s, p) => s + (p.taxaEntrega || 0), 0));
@@ -566,22 +681,336 @@ function mostrarCaixa(lista) {
       el(destino).append(linha);
     }
   }
+  mostrarFechamentos();
 }
 
 function criarOuvinteCaixa(f, pedidos) {
   return () => {
     if (pararCaixa) pararCaixa();
+    caixaCarregado = false;
+    fechamentos = [];
     mostrarCaixa([]);
     el("avisoCaixa").textContent = "";
+    el("avisoFechamento").textContent = "";
+    el("formFechamento").reset();
+    if (pararFechamentos) pararFechamentos();
+    pararFechamentos = bancoGerente ? bancoGerente.ouvirFechamentos(el("dataCaixa").value) : null;
     const [inicio, fim] = limitesDoDia(el("dataCaixa").value);
     pararCaixa = f.onSnapshot(
       f.query(pedidos, f.where("criadoEm", ">=", inicio), f.where("criadoEm", "<", fim), f.orderBy("criadoEm", "desc")),
-      (r) => mostrarCaixa(r.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) }))),
+      (r) => {
+        caixaCarregado = !r.metadata.fromCache;
+        mostrarCaixa(r.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) })));
+      },
       (erro) => { el("avisoCaixa").textContent = "Erro ao ler o caixa: " + erro.code; });
   };
 }
 
-// 8. CONEXÃO
+// 8. FECHAMENTO: compara o sistema com a maquininha e o Pix.
+// Cada fechamento fica gravado para sempre. Para corrigir, feche de novo: vale o mais recente.
+let fechamentos = [];
+let caixaCarregado = false;
+
+function mostrarFechamentos() {
+  el("fechar").disabled = !caixaCarregado;
+  el("fechamentosDoDia").innerHTML = "";
+  fechamentos.forEach((x, n) => {
+    const titulo = document.createElement("h3");
+    const quando = x.em.toDate().toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+    titulo.textContent = `${n ? "Fechamento anterior" : "Fechamento em vigor"}: ${quando}, por ${x.por.nome}`;
+    const linhas = Object.entries(formasPagamento).map(([forma, nome]) =>
+      [nome, formatar(x.sistema[forma]), formatar(x.informado[forma]), formatar(x.informado[forma] - x.sistema[forma])]);
+    const soma = (o) => o.credito + o.debito + o.pix;
+    linhas.push(["Total", formatar(soma(x.sistema)), formatar(soma(x.informado)), formatar(soma(x.informado) - soma(x.sistema))]);
+    el("fechamentosDoDia").append(titulo, criarTabela(["Forma", "Sistema", "Informado", "Diferença"], linhas));
+    if (x.obs) el("fechamentosDoDia").append("Observação: " + x.obs);
+    if (!n && caixaCarregado && Object.keys(formasPagamento).some((k) => x.sistema[k] !== doSistema[k])) {
+      const alerta = document.createElement("p");
+      alerta.className = "negativo";
+      alerta.textContent = "Atenção: os recebimentos deste dia mudaram depois do fechamento. Confira e feche de novo.";
+      el("fechamentosDoDia").append(alerta);
+    }
+  });
+}
+
+el("formFechamento").onsubmit = async (evento) => {
+  evento.preventDefault();
+  const dia = el("dataCaixa").value;
+  const informado = { credito: lerValor(el("fechaCredito").value), debito: lerValor(el("fechaDebito").value), pix: lerValor(el("fechaPix").value) };
+  const aviso = el("avisoFechamento");
+  if (Object.values(informado).includes(null)) {
+    aviso.textContent = "Preencha os três valores, por exemplo 350,00. Digite 0 se não houve venda.";
+    return;
+  }
+  const sistema = { ...doSistema };
+  const diferenca = Object.keys(sistema).reduce((s, k) => s + informado[k] - sistema[k], 0);
+  if (!confirm(`Fechar o caixa de ${dataBR(dia)}? Diferença total: ${formatar(diferenca)}.`)) return;
+  el("fechar").disabled = true;
+  aviso.textContent = "Salvando...";
+  try {
+    await bancoGerente.fecharCaixa({ dia, sistema, informado, obs: el("fechaObs").value.trim() });
+    el("formFechamento").reset();
+    aviso.textContent = "Fechamento salvo!";
+  } catch (erro) {
+    console.error(erro);
+    aviso.textContent = "Não foi possível fechar o caixa: " + (erro.code || erro.message);
+  }
+  el("fechar").disabled = !caixaCarregado;
+};
+
+// 9. RELATÓRIOS E DESPESAS (só gerente)
+const categoriasDespesa = ["Ingredientes", "Bebidas", "Embalagens", "Gás", "Entregador", "Salários", "Aluguel", "Energia e água", "Taxas", "Outras"];
+const maximoDeDias = 93;
+let relatorio = null;       // { de, ate, pedidos, despesas } que está na tela
+let geracao = 0;
+for (const c of categoriasDespesa) el("despCategoria").append(new Option(c));
+
+const dataBR = (dia) => dia.split("-").reverse().join("/");
+const textoDoDia = (d) => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
+function somarDias(dia, n) {
+  const [a, m, d] = dia.split("-").map(Number);
+  return textoDoDia(new Date(a, m - 1, d + n));
+}
+// Dia do caixa a que o pedido pertence (vira às 5h)
+function diaDoPedido(p) {
+  const d = p.criadoEm.toDate();
+  d.setHours(d.getHours() - horaDaVirada);
+  return textoDoDia(d);
+}
+
+function criarTabela(titulos, linhas) {
+  const caixa = document.createElement("div");
+  caixa.className = "rolagem";
+  const tabela = document.createElement("table");
+  const montar = (valores, tipo) => {
+    const tr = document.createElement("tr");
+    for (const v of valores) {
+      const c = document.createElement(tipo);
+      c.textContent = v;
+      if (/^-R\$/.test(v)) c.className = "negativo";
+      tr.append(c);
+    }
+    return tr;
+  };
+  const topo = document.createElement("thead");
+  topo.append(montar(titulos, "th"));
+  const corpo = document.createElement("tbody");
+  corpo.append(...linhas.map((l) => montar(l, "td")));
+  tabela.append(topo, corpo);
+  caixa.append(tabela);
+  return caixa;
+}
+
+function limparGerencia() {
+  geracao++;
+  relatorio = null;
+  fechamentos = [];
+  caixaCarregado = false;
+  el("formFechamento").reset();
+  el("formDespesa").reset();
+  for (const id of ["resumoRelatorio", "tabelas", "listaDespesas"]) el(id).innerHTML = "";
+  for (const id of ["avisoRelatorio", "avisoDespesa", "avisoFechamento"]) el(id).textContent = "";
+  el("baixarPedidos").disabled = el("baixarDespesas").disabled = true;
+}
+
+function escolherPeriodo(qual) {
+  const hoje = diaDeHoje();
+  const [a, m] = hoje.split("-").map(Number);
+  const periodos = {
+    hoje: [hoje, hoje],
+    semana: [somarDias(hoje, -6), hoje],
+    mes: [textoDoDia(new Date(a, m - 1, 1)), hoje],
+    anterior: [textoDoDia(new Date(a, m - 2, 1)), textoDoDia(new Date(a, m - 1, 0))],
+  };
+  [el("relDe").value, el("relAte").value] = periodos[qual];
+  gerarRelatorio();
+}
+for (const b of document.querySelectorAll("[data-periodo]")) b.onclick = () => escolherPeriodo(b.dataset.periodo);
+el("gerar").onclick = () => gerarRelatorio();
+
+async function gerarRelatorio() {
+  const de = el("relDe").value;
+  const ate = el("relAte").value;
+  const vez = ++geracao;
+  const aviso = el("avisoRelatorio");
+  relatorio = null;
+  for (const id of ["resumoRelatorio", "tabelas", "listaDespesas"]) el(id).innerHTML = "";
+  el("baixarPedidos").disabled = el("baixarDespesas").disabled = true;
+  if (!de || !ate || de > ate) { aviso.textContent = "Escolha um período válido."; return; }
+  if (somarDias(de, maximoDeDias - 1) < ate) { aviso.textContent = `Escolha até ${maximoDeDias} dias por vez.`; return; }
+  aviso.textContent = "Carregando...";
+  try {
+    const dados = await bancoGerente.buscarPeriodo(de, ate);
+    if (vez !== geracao) return;   // outro período foi pedido, ou a pessoa saiu
+    relatorio = { de, ate, ...dados };
+    mostrarRelatorio();
+    aviso.textContent = `De ${dataBR(de)} a ${dataBR(ate)}. O dia vira às ${horaDaVirada}h.`;
+  } catch (erro) {
+    if (vez !== geracao) return;
+    console.error(erro);
+    aviso.textContent = "Não foi possível gerar o relatório: " + (erro.code || erro.message);
+  }
+}
+
+function mostrarRelatorio() {
+  const { pedidos, despesas } = relatorio;
+  const validos = pedidos.filter((p) => p.situacao !== "cancelado");
+  const pagos = validos.filter((p) => p.pagamento);
+  const abertos = validos.filter((p) => !p.pagamento);
+  const cancelados = pedidos.filter((p) => p.situacao === "cancelado");
+  const gastos = despesas.filter((d) => !d.anulada);
+  const somar = (l, campo = "total") => l.reduce((s, x) => s + x[campo], 0);
+  const recebido = somar(pagos);
+  const gasto = somar(gastos, "valor");
+
+  el("resumoRelatorio").innerHTML = "";
+  const quadro = (titulo, valor) => {
+    const caixa = document.createElement("div");
+    const numero = document.createElement("strong");
+    numero.textContent = formatar(valor);
+    if (valor < 0) numero.className = "negativo";
+    caixa.append(titulo, numero);
+    el("resumoRelatorio").append(caixa);
+  };
+  quadro(`Vendas (${validos.length} pedidos)`, somar(validos));
+  quadro(`Recebido (${pagos.length})`, recebido);
+  quadro(`A receber (${abertos.length})`, somar(abertos));
+  quadro("Valor médio por pedido", validos.length ? Math.round(somar(validos) / validos.length) : 0);
+  quadro(`Despesas (${gastos.length})`, gasto);
+  quadro("Resultado (recebido - despesas)", recebido - gasto);
+  quadro(`Cancelados (${cancelados.length})`, somar(cancelados));
+
+  // Agrupa e soma. "chave" diz a que grupo cada linha pertence.
+  const agrupar = (lista, chave, valor, qtd = () => 1) => {
+    const grupos = new Map();
+    for (const x of lista) {
+      const g = grupos.get(chave(x)) || { qtd: 0, valor: 0 };
+      g.qtd += qtd(x);
+      g.valor += valor(x);
+      grupos.set(chave(x), g);
+    }
+    return [...grupos];
+  };
+  const porValor = (x, y) => y[1].valor - x[1].valor;
+  const porNome = (x, y) => (x[0] < y[0] ? -1 : 1);
+  const total = (p) => p.total;
+  el("tabelas").innerHTML = "";
+  const tabela = (titulo, titulos, grupos, nome = (k) => k) => {
+    const s = document.createElement("section");
+    const h = document.createElement("h2");
+    h.textContent = titulo;
+    s.append(h, grupos.length ? criarTabela(titulos, grupos.map(([k, g]) => [nome(k), String(g.qtd), formatar(g.valor)])) : "Sem dados no período.");
+    el("tabelas").append(s);
+  };
+  const itens = validos.flatMap((p) => p.itens);
+  tabela("Produtos mais vendidos", ["Produto", "Qtd.", "Valor"],
+    agrupar(itens, (i) => i.nome, (i) => i.preco * i.quantidade, (i) => i.quantidade).sort((x, y) => y[1].qtd - x[1].qtd || porValor(x, y)));
+  tabela("Vendas por dia", ["Dia", "Pedidos", "Valor"], agrupar(validos, diaDoPedido, total).sort(porNome), dataBR);
+  tabela("Vendas por horário", ["Horário", "Pedidos", "Valor"],
+    agrupar(validos, (p) => String(p.criadoEm.toDate().getHours()).padStart(2, "0"), total).sort(porNome), (h) => h + "h");
+  tabela("Recebido por forma de pagamento", ["Forma", "Pedidos", "Valor"], agrupar(pagos, (p) => p.pagamento.forma, total).sort(porValor), (k) => formasPagamento[k]);
+  tabela("Vendas por tipo", ["Tipo", "Pedidos", "Valor"], agrupar(validos, (p) => p.tipo, total).sort(porValor));
+  tabela("Vendas por atendente", ["Nome", "Pedidos", "Valor"], agrupar(validos, (p) => p.criadoPor?.nome || "Sem registro", total).sort(porValor));
+  tabela("Despesas por categoria", ["Categoria", "Qtd.", "Valor"], agrupar(gastos, (d) => d.categoria, (d) => d.valor).sort(porValor));
+
+  el("listaDespesas").innerHTML = "";
+  if (!despesas.length) el("listaDespesas").append("Nenhuma despesa no período.");
+  for (const d of despesas) {
+    const linha = document.createElement("li");
+    const texto = document.createElement("span");
+    texto.textContent = `${dataBR(d.dia)} | ${d.categoria} | ${d.descricao} | ${formatar(d.valor)} | por ${d.criadoPor.nome}${d.anulada ? ` | anulada por ${d.anuladaPor.nome}` : ""}`;
+    linha.append(texto);
+    if (d.anulada) texto.className = "anulada";
+    else linha.append(criarBotao("Anular", async () => {
+      if (!confirm(`Anular a despesa "${d.descricao}" de ${formatar(d.valor)}?`)) return;
+      await bancoGerente.anularDespesa(d.id);
+      await gerarRelatorio();
+    }, "avisoDespesa", "anular a despesa"));
+    el("listaDespesas").append(linha);
+  }
+  el("baixarPedidos").disabled = !pedidos.length;
+  el("baixarDespesas").disabled = !despesas.length;
+}
+
+el("formDespesa").onsubmit = async (evento) => {
+  evento.preventDefault();
+  const valor = lerValor(el("despValor").value);
+  const descricao = el("despDescricao").value.trim();
+  const dia = el("despDia").value;
+  const aviso = el("avisoDespesa");
+  if (!valor || !descricao || !dia) {
+    aviso.textContent = "Preencha o dia, a descrição e um valor maior que zero, por exemplo 150,00.";
+    return;
+  }
+  el("salvarDespesa").disabled = true;
+  aviso.textContent = "Salvando...";
+  try {
+    await bancoGerente.salvarDespesa({ dia, categoria: el("despCategoria").value, descricao, valor });
+    el("despDescricao").value = "";
+    el("despValor").value = "";
+    const fora = dia < el("relDe").value || dia > el("relAte").value;
+    aviso.textContent = "Despesa registrada!" + (fora ? " Ela não aparece abaixo porque o dia está fora do período escolhido." : "");
+    await gerarRelatorio();
+  } catch (erro) {
+    console.error(erro);
+    aviso.textContent = "Não foi possível registrar: " + (erro.code || erro.message);
+  }
+  el("salvarDespesa").disabled = false;
+};
+
+// Planilha: arquivo CSV que o Excel em português abre direto
+function baixarPlanilha(nome, linhas) {
+  const celula = (v) => {
+    let texto = String(v ?? "");
+    if (/^[=+\-@\t\r]/.test(texto) && !/^-?\d+(,\d+)?$/.test(texto)) texto = "'" + texto;   // evita que vire fórmula
+    return `"${texto.replaceAll('"', '""')}"`;
+  };
+  const conteudo = "\uFEFF" + linhas.map((l) => l.map(celula).join(";")).join("\r\n");
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([conteudo], { type: "text/csv;charset=utf-8" }));
+  link.download = `${nome}-${relatorio.de}-a-${relatorio.ate}.csv`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+const emReais = (c) => (c / 100).toFixed(2).replace(".", ",");
+
+el("baixarPedidos").onclick = () => baixarPlanilha("pedidos", [
+  ["Código", "Dia do caixa", "Data", "Hora", "Cliente", "Tipo", "Itens", "Taxa de entrega", "Total", "Situação", "Pagamento", "Atendente"],
+  ...relatorio.pedidos.map((p) => {
+    const d = p.criadoEm.toDate();
+    return [p.id, dataBR(diaDoPedido(p)), dataBR(textoDoDia(d)), d.toTimeString().slice(0, 5), p.cliente, p.tipo,
+      p.itens.map((i) => `${i.quantidade}x ${i.nome}${i.obs ? ` (${i.obs})` : ""}`).join(", "),
+      emReais(p.taxaEntrega || 0), emReais(p.total), p.situacao, p.pagamento ? formasPagamento[p.pagamento.forma] : "não pago", p.criadoPor?.nome];
+  }),
+]);
+el("baixarDespesas").onclick = () => baixarPlanilha("despesas", [
+  ["Dia", "Categoria", "Descrição", "Valor", "Registrada por", "Situação"],
+  ...relatorio.despesas.map((d) => [dataBR(d.dia), d.categoria, d.descricao, emReais(d.valor), d.criadoPor.nome, d.anulada ? "anulada" : "válida"]),
+]);
+
+function criarBancoGerente(f, banco, pedidos, autor) {
+  const colDespesas = f.collection(banco, "despesas");
+  const colFechamentos = f.collection(banco, "fechamentos");
+  const ler = (r) => r.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) }));
+  return {
+    async buscarPeriodo(de, ate) {
+      const [p, d] = await Promise.all([
+        f.getDocsFromServer(f.query(pedidos, f.where("criadoEm", ">=", limitesDoDia(de)[0]), f.where("criadoEm", "<", limitesDoDia(ate)[1]), f.orderBy("criadoEm"))),
+        f.getDocsFromServer(f.query(colDespesas, f.where("dia", ">=", de), f.where("dia", "<=", ate), f.orderBy("dia"))),
+      ]);
+      return { pedidos: ler(p), despesas: ler(d) };
+    },
+    salvarDespesa: (dados) => f.addDoc(colDespesas, { ...dados, anulada: false, criadoPor: autor, criadoEm: f.serverTimestamp() }),
+    anularDespesa: (id) => f.updateDoc(f.doc(banco, "despesas", id), { anulada: true, anuladaPor: autor, anuladaEm: f.serverTimestamp() }),
+    fecharCaixa: (dados) => f.addDoc(colFechamentos, { ...dados, por: autor, em: f.serverTimestamp() }),
+    ouvirFechamentos: (dia) => f.onSnapshot(f.query(colFechamentos, f.where("dia", "==", dia)), (r) => {
+      fechamentos = ler(r).sort((x, y) => y.em.toMillis() - x.em.toMillis());
+      mostrarFechamentos();
+    }, (erro) => { el("avisoFechamento").textContent = "Erro ao ler os fechamentos: " + erro.code; }),
+  };
+}
+
+// 10. CONEXÃO
 async function conectar() {
   try {
     const base = "https://www.gstatic.com/firebasejs/13.5.1/";
@@ -637,12 +1066,20 @@ async function conectar() {
       salvarNoBanco = (dados) => f.addDoc(pedidos, { ...dados, criadoPor: autor, criadoEm: f.serverTimestamp() });
       mudarSituacao = (id, situacao) => f.updateDoc(f.doc(banco, "pedidos", id), { situacao, alteradoPor: autor, alteradoEm: f.serverTimestamp() });
       receber = (id, forma, valor) => f.updateDoc(f.doc(banco, "pedidos", id), { pagamento: { forma, valor, por: autor, em: f.serverTimestamp() } });
+      if (podeVerRelatorios.includes(usuario.funcao)) bancoGerente = criarBancoGerente(f, banco, pedidos, autor);
       ouvirCaixa = criarOuvinteCaixa(f, pedidos);
       mostrarSistema();
       if (podeVerCozinha.includes(usuario.funcao)) pararCozinha = ouvirCozinha(f, pedidos);
-      if (podeCriar.includes(usuario.funcao)) pararDeOuvir = f.onSnapshot(f.query(pedidos, f.orderBy("criadoEm", "desc"), f.limit(20)),
-        (r) => mostrarUltimos(r.docs),
-        (erro) => { el("avisoLista").textContent = "Erro ao ler os pedidos: " + erro.code; });
+      if (podeCriar.includes(usuario.funcao)) {
+        const falhou = (erro) => { el("avisoLista").textContent = "Erro ao ler os pedidos: " + erro.code; };
+        const parar = [
+          f.onSnapshot(f.query(pedidos, f.where("situacao", "in", ["recebido", "em preparo", "pronto"])),
+            (r) => { pedidosAbertos = r.docs; mostrarListas(); }, falhou),
+          f.onSnapshot(f.query(pedidos, f.orderBy("criadoEm", "desc"), f.limit(50)),
+            (r) => { pedidosRecentes = r.docs; mostrarListas(); }, falhou),
+        ];
+        pararDeOuvir = () => parar.forEach((p) => p());
+      }
     });
   } catch (erro) {
     console.error(erro);
