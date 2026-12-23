@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<meta name="description" content="Faça seu pedido na GranBurguer: entrega ou retirada, de terça a domingo, das 18h às 22h.">
+<title>GranBurguer | Faça seu pedido</title>
+<style>
+:root { --laranja: #b85c12; --dourado: #f2a33a; --escura: #111; --fundo: #f7f3ee; --verde: #1b7a34; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; font-family: Arial, Helvetica, sans-serif; background: var(--fundo); color: #2b2b2b; line-height: 1.45; padding-bottom: 90px; }
+header { background: var(--escura); color: white; text-align: center; padding: 16px; }
+header img { height: 96px; border-radius: 8px; }
+h1 { margin: 8px 0 0; font-size: 1.4rem; color: var(--dourado); }
+main { max-width: 760px; margin: auto; padding: 14px; }
+#estado { padding: 12px 14px; border-radius: 8px; background: #fff1d6; font-weight: bold; }
+#estado.aberta { background: #dff3e4; color: #14532d; }
+h2 { color: var(--laranja); margin: 26px 0 10px; font-size: 1.25rem; }
+.produto { display: flex; gap: 12px; align-items: center; background: white; border-radius: 10px; padding: 10px; margin-bottom: 10px; }
+.produto img { width: 84px; height: 84px; object-fit: cover; border-radius: 8px; flex: none; }
+.produto div { flex: 1; min-width: 0; }
+.produto small { display: block; color: #8c1414; }
+button { font: inherit; border: 0; border-radius: 8px; cursor: pointer; }
+button:disabled { opacity: .5; cursor: default; }
+.mais, .menos { width: 44px; height: 44px; font-size: 1.4rem; font-weight: bold; }
+.mais { background: var(--dourado); color: #111; }
+.menos { background: #eee; }
+.qtd { display: flex; align-items: center; gap: 8px; flex: none; }
+.qtd span { min-width: 18px; text-align: center; font-weight: bold; }
+section.caixa { background: white; border-radius: 10px; padding: 16px; margin-top: 20px; }
+section.caixa h2 { margin-top: 0; }
+label { display: block; margin: 12px 0; font-weight: bold; }
+input:not([type=radio]) { font: inherit; width: 100%; padding: 12px; border: 1px solid #aaa; border-radius: 8px; margin-top: 4px; }
+fieldset { border: 0; padding: 0; margin: 12px 0; display: flex; flex-wrap: wrap; gap: 8px; }
+legend { font-weight: bold; padding: 0; margin-bottom: 6px; }
+fieldset label { margin: 0; font-weight: normal; border: 2px solid #ccc; border-radius: 8px; padding: 10px 14px; cursor: pointer; }
+fieldset label:has(:checked) { border-color: var(--laranja); background: #fff4e2; }
+.item { border-bottom: 1px solid #eee; padding: 10px 0; }
+.item input { font-size: .95rem; padding: 9px; }
+.valor { font-size: 1.2rem; font-weight: bold; }
+.grande { width: 100%; padding: 15px; background: var(--verde); color: white; font-weight: bold; font-size: 1.1rem; }
+.nota { font-size: .9rem; color: #555; }
+.erro { color: #b00020; font-weight: bold; }
+#barra { position: fixed; bottom: 0; left: 0; right: 0; background: white; box-shadow: 0 -2px 10px rgba(0,0,0,.2); padding: 10px; }
+#barra a { display: block; max-width: 732px; margin: auto; text-align: center; text-decoration: none; border-radius: 8px; }
+#fim { text-align: center; }
+#fim strong { font-size: 2rem; color: var(--laranja); }
+a.whats { display: block; text-decoration: none; border-radius: 8px; text-align: center; }
+footer { text-align: center; padding: 20px; font-size: .9rem; }
+footer a { color: var(--laranja); }
+</style>
+</head>
+<body>
+<header>
+  <img src="../Imagens/logo.jpg" alt="GranBurguer Hamburgueria Artesanal">
+  <h1>Faça seu pedido</h1>
+</header>
+<main>
+  <p id="estado" role="status">Verificando se estamos recebendo pedidos...</p>
+  <div id="loja">
+    <div id="cardapio"></div>
+    <form id="formulario" novalidate>
+      <section class="caixa" id="resumo" tabindex="-1">
+        <h2>Seu pedido</h2>
+        <div id="itens"></div>
+        <p class="valor">Subtotal: <span id="subtotal"></span></p>
+        <p class="nota" id="notaTaxa" hidden>A taxa de entrega não está incluída. Vamos informar o valor pelo WhatsApp antes de preparar o pedido.</p>
+      </section>
+      <section class="caixa">
+        <h2>Seus dados</h2>
+        <fieldset><legend>Como quer receber?</legend>
+          <label><input type="radio" name="tipo" value="Entrega"> Entrega</label>
+          <label><input type="radio" name="tipo" value="Retirada"> Retirar na loja</label>
+        </fieldset>
+        <p class="nota" id="ondeRetirar" hidden>Retirada: Rua Nascimento Negreiro, 23, Sala 23A, Flores, Manaus-AM.</p>
+        <label>Nome <input id="nome" maxlength="60" autocomplete="name"></label>
+        <label>WhatsApp com DDD <input id="telefone" type="tel" inputmode="tel" maxlength="20" autocomplete="tel-national" placeholder="(92) 99999-9999"></label>
+        <div id="areaEndereco" hidden>
+          <label>Endereço (rua, número, bairro) <input id="endereco" maxlength="200" autocomplete="street-address"></label>
+          <label>Ponto de referência ou complemento (opcional) <input id="referencia" maxlength="120" autocomplete="off"></label>
+        </div>
+        <fieldset><legend>Pagamento, ao receber o pedido</legend>
+          <label><input type="radio" name="pagamento" value="pix"> Pix</label>
+          <label><input type="radio" name="pagamento" value="credito"> Crédito</label>
+          <label><input type="radio" name="pagamento" value="debito"> Débito</label>
+        </fieldset>
+        <p class="nota">Nada é cobrado por esta página.</p>
+        <p class="erro" id="erro" role="alert"></p>
+        <button class="grande" id="enviar" disabled>Enviar pedido</button>
+        <p class="nota"><b>Privacidade:</b> a GranBurguer usa seu nome, WhatsApp e endereço só para atender este pedido, e apenas a equipe de atendimento e entrega os vê. O nome fica no registro da venda. WhatsApp e endereço são guardados por cerca de 30 dias. Os dados ficam no Firebase, serviço do Google. Para consultar, corrigir ou apagar seus dados, fale com a gente pelo WhatsApp (92) 99337-9527.</p>
+      </section>
+    </form>
+  </div>
+  <section class="caixa" id="fim" tabindex="-1" hidden>
+    <h2>Recebemos o seu pedido!</h2>
+    <p>Código: <br><strong id="codigo"></strong></p>
+    <p id="textoFim"></p>
+    <p><b>O preparo só começa depois da nossa confirmação.</b></p>
+    <a class="grande whats" id="linkFim" target="_blank" rel="noopener">Falar com a loja no WhatsApp</a>
+    <p><button type="button" id="outro" style="padding:12px 18px">Fazer outro pedido</button></p>
+  </section>
+</main>
+<footer>GranBurguer | <a href="https://wa.me/5592993379527" target="_blank" rel="noopener">WhatsApp (92) 99337-9527</a> | <a href="../">Voltar ao site</a></footer>
+<div id="barra" hidden><a class="grande" href="#resumo">Ver pedido | <span id="totalBarra"></span></a></div>
+
+<script src="../sistema/cardapio.js?v=7"></script>
+<script>
+// 1. FIREBASE: o mesmo projeto do sistema. Quem protege os dados são as regras do Firestore.
+const firebaseConfig = {
+  apiKey: "AIzaSyCjeisfS5rMtwJ1e6M6qXgyPvykB_C0ks0",
+  authDomain: "granburguer.firebaseapp.com",
+  projectId: "granburguer",
+  storageBucket: "granburguer.firebasestorage.app",
+  messagingSenderId: "658712911749",
+  appId: "1:658712911749:web:74fe9052e36978ca2c2eec"
+};
+
+// 2. HORÁRIO: se mudar aqui, mude também nas regras do Firestore
+const abre = 18;
+const fecha = 22;
+const diasFechados = ["Mon"];   // segunda-feira
+const whatsLoja = "5592993379527";
+const maximoDeProdutos = 12;    // produtos diferentes por pedido
+const maximoPorProduto = 20;
+
+const el = (id) => document.getElementById(id);
+const formatar = (c) => (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const escolhido = (nome) => document.querySelector(`[name=${nome}]:checked`)?.value;
+const formas = { pix: "Pix", credito: "crédito", debito: "débito" };
+
+let carrinho = [];          // { id, quantidade, obs }
+let ligada = null;          // chave da equipe: true, false ou null (ainda não sei)
+let falha = false;
+let banco = null;
+let enviando = false;
+let idDoPedido = null;      // o mesmo id em nova tentativa, para não duplicar
+
+// Horário de Manaus, mesmo que o celular esteja em outro fuso
+function dentroDoHorario() {
+  const partes = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/Manaus", weekday: "short", hour: "2-digit", hourCycle: "h23" })
+    .formatToParts(new Date()).map((p) => [p.type, p.value]));
+  return !diasFechados.includes(partes.weekday) && Number(partes.hour) >= abre && Number(partes.hour) < fecha;
+}
+const aberta = () => ligada === true && dentroDoHorario();
+
+function mostrarEstado() {
+  const e = el("estado");
+  e.classList.toggle("aberta", aberta());
+  if (falha) e.textContent = "Não conseguimos conectar. Verifique sua internet ou peça pelo WhatsApp.";
+  else if (ligada === null) e.textContent = "Verificando se estamos recebendo pedidos...";
+  else if (aberta()) e.textContent = `Estamos recebendo pedidos até as ${fecha}h.`;
+  else if (!dentroDoHorario()) e.textContent = `Fechado para pedidos agora. Recebemos de terça a domingo, das ${abre}h às ${fecha}h.`;
+  else e.textContent = "No momento não estamos recebendo pedidos por aqui. Fale com a gente pelo WhatsApp.";
+  el("enviar").disabled = enviando || !aberta() || !carrinho.length;
+}
+
+// 3. CARDÁPIO E CARRINHO
+const produto = (id) => produtos.find((p) => p.id === id);
+const subtotal = () => carrinho.reduce((s, i) => s + produto(i.id).preco * i.quantidade, 0);
+
+function mudar(id, n) {
+  const item = carrinho.find((i) => i.id === id);
+  if (item) item.quantidade = Math.min(maximoPorProduto, item.quantidade + n);
+  else if (n > 0) {
+    if (carrinho.length >= maximoDeProdutos) { alertar(`Escolha até ${maximoDeProdutos} produtos diferentes. Para pedidos maiores, fale pelo WhatsApp.`); return; }
+    carrinho.push({ id, quantidade: 1, obs: "" });
+  }
+  carrinho = carrinho.filter((i) => i.quantidade > 0);
+  alertar("");
+  mostrarCarrinho();
+}
+const alertar = (texto) => { el("erro").textContent = texto; };
+
+function controles(id, nome) {
+  const caixa = document.createElement("div");
+  caixa.className = "qtd";
+  caixa.style.flex = "none";
+  const menos = document.createElement("button");
+  const numero = document.createElement("span");
+  const mais = document.createElement("button");
+  menos.type = mais.type = "button";
+  menos.className = "menos"; mais.className = "mais";
+  menos.textContent = "−"; mais.textContent = "+";
+  menos.setAttribute("aria-label", "Remover um " + nome);
+  mais.setAttribute("aria-label", "Adicionar " + nome);
+  menos.onclick = () => mudar(id, -1);
+  mais.onclick = () => mudar(id, 1);
+  numero.dataset.id = id;
+  caixa.append(menos, numero, mais);
+  return caixa;
+}
+
+function mostrarCardapio() {
+  for (const categoria of new Set(produtos.map((p) => p.categoria))) {
+    const titulo = document.createElement("h2");
+    titulo.textContent = categoria;
+    el("cardapio").append(titulo);
+    for (const p of produtos.filter((x) => x.categoria === categoria)) {
+      const linha = document.createElement("article");
+      linha.className = "produto";
+      if (p.foto) {
+        const foto = document.createElement("img");
+        foto.src = "../Imagens/" + encodeURIComponent(p.foto);
+        foto.alt = "";
+        foto.loading = "lazy";
+        foto.onerror = () => foto.remove();
+        linha.append(foto);
+      }
+      const texto = document.createElement("div");
+      const nome = document.createElement("b");
+      nome.textContent = p.nome;
+      texto.append(nome, document.createElement("br"), formatar(p.preco));
+      if (p.maiorDe18) {
+        const aviso = document.createElement("small");
+        aviso.textContent = "Venda proibida para menores de 18 anos. Pediremos documento.";
+        texto.append(aviso);
+      }
+      linha.append(texto, controles(p.id, p.nome));
+      el("cardapio").append(linha);
+    }
+  }
+}
+
+function mostrarCarrinho() {
+  for (const n of document.querySelectorAll("[data-id]")) {
+    const q = carrinho.find((i) => i.id === Number(n.dataset.id))?.quantidade || 0;
+    n.textContent = q || "";
+    n.previousSibling.style.visibility = q ? "visible" : "hidden";
+  }
+  el("itens").innerHTML = "";
+  if (!carrinho.length) el("itens").append("Escolha os produtos no cardápio acima.");
+  for (const i of carrinho) {
+    const p = produto(i.id);
+    const linha = document.createElement("div");
+    linha.className = "item";
+    const obs = document.createElement("input");
+    obs.placeholder = "Observação (ex.: sem cebola)";
+    obs.maxLength = 120;
+    obs.value = i.obs;
+    obs.setAttribute("aria-label", "Observação de " + p.nome);
+    obs.oninput = () => { i.obs = obs.value; };
+    linha.append(`${i.quantidade}x ${p.nome} | ${formatar(p.preco * i.quantidade)}`, obs);
+    el("itens").append(linha);
+  }
+  el("subtotal").textContent = el("totalBarra").textContent = formatar(subtotal());
+  el("barra").hidden = !carrinho.length;
+  mostrarEstado();
+}
+
+for (const r of document.querySelectorAll("[name=tipo]")) r.onchange = () => {
+  const entrega = escolhido("tipo") === "Entrega";
+  el("areaEndereco").hidden = el("notaTaxa").hidden = !entrega;
+  el("ondeRetirar").hidden = entrega;
+};
+
+// 4. ENVIO
+function lerTelefone() {
+  let n = el("telefone").value.replace(/\D/g, "").replace(/^0+/, "");
+  if (n.length > 11 && n.startsWith("55")) n = n.slice(2);
+  return /^[1-9][0-9]([2-5][0-9]{7}|9[0-9]{8})$/.test(n) ? n : null;
+}
+
+el("formulario").onsubmit = async (evento) => {
+  evento.preventDefault();
+  if (enviando) return;
+  const tipo = escolhido("tipo");
+  const pagamento = escolhido("pagamento");
+  const telefone = lerTelefone();
+  const cliente = el("nome").value.trim();
+  const endereco = tipo === "Entrega" ? el("endereco").value.trim() : "";
+  const falta = (texto, campo) => { alertar(texto); if (campo) el(campo).focus(); };
+  if (!carrinho.length) return falta("Escolha pelo menos um produto.");
+  if (!tipo) return falta("Escolha entrega ou retirada.");
+  if (!cliente) return falta("Informe o seu nome.", "nome");
+  if (!telefone) return falta("Informe um WhatsApp válido, com DDD.", "telefone");
+  if (tipo === "Entrega" && endereco.length < 8) return falta("Informe o endereço completo: rua, número e bairro.", "endereco");
+  if (!pagamento) return falta("Escolha a forma de pagamento.");
+  if (!aberta()) { mostrarEstado(); return falta("Os pedidos pela página estão fechados agora."); }
+  alertar("");
+  enviando = true;
+  mostrarEstado();
+  el("enviar").textContent = "Enviando...";
+  try {
+    idDoPedido = idDoPedido || banco.novoId();
+    await banco.enviar(idDoPedido, {
+      cliente, telefone, tipo, endereco, pagamento,
+      referencia: tipo === "Entrega" ? el("referencia").value.trim() : "",
+      itens: carrinho.map((i) => ({ id: i.id, quantidade: i.quantidade, obs: i.obs.trim() })),
+      subtotal: subtotal(), situacao: "aguardando",
+    });
+    mostrarFim(tipo, cliente, pagamento);
+  } catch (erro) {
+    console.error(erro);
+    await consultarLoja();
+    alertar(aberta()
+      ? "Não conseguimos confirmar o envio. Antes de tentar de novo, fale com a gente pelo WhatsApp (92) 99337-9527."
+      : "Os pedidos pela página estão fechados agora.");
+  }
+  enviando = false;
+  el("enviar").textContent = "Enviar pedido";
+  mostrarEstado();
+};
+
+function mostrarFim(tipo, cliente, pagamento) {
+  const codigo = "#" + idDoPedido.slice(0, 4).toUpperCase();
+  el("codigo").textContent = codigo;
+  el("textoFim").textContent = tipo === "Entrega"
+    ? "Vamos chamar você no WhatsApp para informar a taxa de entrega e confirmar o pedido."
+    : "Vamos chamar você no WhatsApp para confirmar o pedido e avisar quando retirar.";
+  el("linkFim").href = `https://wa.me/${whatsLoja}?text=${encodeURIComponent(`Olá! Sou ${cliente} e fiz o pedido ${codigo} pela página (${tipo.toLowerCase()}, pagamento em ${formas[pagamento]}).`)}`;
+  idDoPedido = null;
+  carrinho = [];
+  mostrarCarrinho();
+  el("loja").hidden = true;
+  el("estado").hidden = true;
+  el("fim").hidden = false;
+  scrollTo(0, 0);
+  el("fim").focus();
+}
+el("outro").onclick = () => {
+  el("fim").hidden = true;
+  el("loja").hidden = false;
+  el("estado").hidden = false;
+  scrollTo(0, 0);
+};
+
+// 5. CONEXÃO
+async function consultarLoja() {
+  try {
+    ligada = await banco.lojaLigada();
+    falha = false;
+  } catch (erro) { console.error(erro); falha = true; ligada = null; }
+  mostrarEstado();
+}
+
+async function conectar() {
+  try {
+    const base = "https://www.gstatic.com/firebasejs/13.5.1/";
+    const { initializeApp } = await import(base + "firebase-app.js");
+    const f = await import(base + "firebase-firestore-lite.js");
+    const bd = f.getFirestore(initializeApp(firebaseConfig));
+    const col = f.collection(bd, "solicitacoes");
+    banco = {
+      novoId: () => f.doc(col).id,
+      enviar: (id, dados) => f.setDoc(f.doc(bd, "solicitacoes", id), { ...dados, criadoEm: f.serverTimestamp() }),
+      lojaLigada: async () => (await f.getDoc(f.doc(bd, "config", "loja"))).data()?.aceita === true,
+    };
+    await consultarLoja();
+  } catch (erro) { console.error(erro); falha = true; mostrarEstado(); }
+}
+setInterval(mostrarEstado, 30000);
+
+mostrarCardapio();
+mostrarCarrinho();
+conectar();
+</script>
+</body>
+</html>
