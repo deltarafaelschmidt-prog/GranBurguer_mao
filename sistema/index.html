@@ -71,6 +71,14 @@ select, .campo { font: inherit; padding: 8px; width: 100%; margin-top: 4px; }
 table { border-collapse: collapse; width: 100%; }
 th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid #eee; }
 th:not(:first-child), td:not(:first-child) { text-align: right; }
+#areaOnline { border: 3px solid #1b7a34; }
+#areaOnline.chamando { border-color: #c62828; }
+#cartoesOnline { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.online { border: 1px solid #ccc; border-radius: 8px; padding: 12px; overflow-wrap: anywhere; }
+.online p { margin: 6px 0; }
+.online input { font: inherit; padding: 8px; width: 120px; }
+.online .whats { display: inline-block; padding: 10px; border-radius: 6px; background: #e4f4e8; color: #14532d; }
+.recusar { background: #f7dcdc; color: #8c1414; }
 .negativo { color: #b00020; }
 .anulada { text-decoration: line-through; color: #777; }
 @media (max-width: 800px) { .colunas { grid-template-columns: 1fr; } main { grid-template-columns: 1fr; } .comanda { position: static; } }
@@ -94,6 +102,15 @@ th:not(:first-child), td:not(:first-child) { text-align: right; }
 </section>
 
 <main id="sistema" hidden>
+  <section class="larga" id="areaOnline" hidden>
+    <div class="topoCozinha">
+      <h2>Pedidos pela página: <span id="qtdOnline">0</span> aguardando</h2>
+      <button id="chaveLoja" disabled>...</button>
+    </div>
+    <p id="estadoLoja" role="status"></p>
+    <p id="avisoOnline" class="negativo" role="status"></p>
+    <div id="cartoesOnline"></div>
+  </section>
   <section id="areaCardapio"><h2>Cardápio</h2><div id="produtos"></div></section>
   <section class="comanda" id="areaPedido">
     <h2>Pedido</h2>
@@ -185,6 +202,7 @@ th:not(:first-child), td:not(:first-child) { text-align: right; }
   </div>
 </div>
 
+<script src="cardapio.js?v=7"></script>
 <script>
 // 1. FIREBASE: dados do seu projeto
 const firebaseConfig = {
@@ -196,46 +214,7 @@ const firebaseConfig = {
   appId: "1:658712911749:web:74fe9052e36978ca2c2eec"
 };
 
-// 2. CARDÁPIO: preços em centavos (2990 = R$ 29,90)
-const produtos = [
-  // Entradas
-  { id: 1, categoria: "Entradas", nome: "Batata Frita P", preco: 1190 },
-  { id: 2, categoria: "Entradas", nome: "Batata Gran", preco: 2990 },
-  // Hambúrgueres
-  { id: 3, categoria: "Hambúrgueres", nome: "Gran Burguer", preco: 2490 },
-  { id: 4, categoria: "Hambúrgueres", nome: "Gran Chicken", preco: 2490 },
-  { id: 5, categoria: "Hambúrgueres", nome: "Gran Bacon", preco: 2990 },
-  { id: 6, categoria: "Hambúrgueres", nome: "Gran Salada", preco: 2990 },
-  { id: 7, categoria: "Hambúrgueres", nome: "Super Gran", preco: 3490 },
-  { id: 8, categoria: "Hambúrgueres", nome: "Gran Tropical", preco: 3490 },
-  { id: 9, categoria: "Hambúrgueres", nome: "Gran Cheddar Australiano", preco: 4190 },
-  // Combos
-  { id: 10, categoria: "Combos", nome: "Gran Burguer + Batata Frita 100g", preco: 3190 },
-  { id: 11, categoria: "Combos", nome: "Gran Chicken + Batata Frita 100g", preco: 3190 },
-  { id: 12, categoria: "Combos", nome: "Gran Bacon + Batata Frita 100g", preco: 3690 },
-  { id: 13, categoria: "Combos", nome: "Gran Salada + Batata Frita 100g", preco: 3690 },
-  { id: 14, categoria: "Combos", nome: "Super Gran + Batata Frita 100g", preco: 4190 },
-  { id: 15, categoria: "Combos", nome: "Gran Cheddar Australiano + Batata 100g", preco: 4590 },
-  // Trios
-  { id: 16, categoria: "Trios", nome: "Gran Burguer + Batata + Refri", preco: 3500 },
-  { id: 17, categoria: "Trios", nome: "Gran Bacon + Batata + Refri", preco: 3900 },
-  // Sodas da casa
-  { id: 18, categoria: "Sodas da casa", nome: "Soda Italiana de Maracujá Artesanal 400ml", preco: 1190 },
-  { id: 19, categoria: "Sodas da casa", nome: "Soda Italiana de Morango Artesanal 400ml", preco: 1190 },
-  // Bebidas
-  { id: 20, categoria: "Bebidas", nome: "Água mineral sem gás", preco: 500 },
-  { id: 21, categoria: "Bebidas", nome: "Água mineral com gás", preco: 500 },
-  { id: 22, categoria: "Bebidas", nome: "Coca-Cola KS", preco: 690 },
-  { id: 23, categoria: "Bebidas", nome: "Coca-Cola Zero KS", preco: 690 },
-  { id: 24, categoria: "Bebidas", nome: "Coca-Cola lata 350ml", preco: 690 },
-  { id: 25, categoria: "Bebidas", nome: "Coca-Cola Zero lata 350ml", preco: 690 },
-  { id: 26, categoria: "Bebidas", nome: "Coca-Cola 1 litro", preco: 990 },
-  { id: 27, categoria: "Bebidas", nome: "Coca-Cola Zero 1 litro", preco: 990 },
-  { id: 28, categoria: "Bebidas", nome: "Suco natural 400ml", preco: 1290 },
-  { id: 29, categoria: "Bebidas", nome: "Soda Italiana Maçã Verde 400ml", preco: 1190 },
-  { id: 30, categoria: "Bebidas", nome: "Soda Italiana Cranberry 400ml", preco: 1190 },
-  { id: 31, categoria: "Bebidas", nome: "Cerveja Corona Long Neck", preco: 1190 },
-];
+// 2. CARDÁPIO: fica no arquivo cardapio.js, nesta mesma pasta
 
 // 3. TELA: cardápio e pedido (funciona mesmo sem o Firebase)
 let pedido = [];
@@ -349,6 +328,7 @@ let ouvirCaixa = null;
 let receber = null;
 let bancoGerente = null;       // funções de relatório, despesa e fechamento
 let pararFechamentos = null;
+let bancoOnline = null;        // pedidos feitos pelos clientes na página
 
 const mensagensLogin = {
   "auth/invalid-credential": "E-mail ou senha incorretos.",
@@ -370,6 +350,9 @@ function mostrarLogin() {
   if (pararFechamentos) pararFechamentos();
   pararFechamentos = null;
   bancoGerente = null;
+  if (bancoOnline) bancoOnline.parar();
+  bancoOnline = null;
+  limparOnline();
   limparGerencia();
   mostrarCaixa([]);
   pararDeOuvir = null;
@@ -404,6 +387,7 @@ function mostrarSistema() {
   el("nomeUsuario").textContent = `${usuario.nome} (${nomesFuncoes[usuario.funcao]})`;
   el("areaCardapio").hidden = !cria;
   el("areaPedido").hidden = !cria;
+  el("areaOnline").hidden = !cria;
   el("telaLogin").hidden = true;
   el("usuario").hidden = false;
   el("irPedidos").hidden = !cria;
@@ -526,6 +510,13 @@ function preencherLista(destino, docs) {
     itens.className = "itens";
     itens.textContent = p.itens.map((i) => `${i.quantidade}x ${i.nome}${i.obs ? ` (${i.obs})` : ""}`).join(", ");
     texto.append(itens);
+    const online = solicitacoes.find((x) => x.id === d.id);
+    if (online) {
+      const contato = document.createElement("small");
+      contato.className = "itens";
+      contato.append(`Pela página | pagar em ${formasPagamento[online.pagamento]} | ${online.tipo === "Entrega" ? enderecoDe(online) + " | " : ""}`, linkWhats(online, `Olá, ${online.cliente}! Aqui é da GranBurguer, sobre o seu pedido ${codigo(online.id)}.`));
+      texto.append(contato);
+    }
     acoes.className = "acoes";
     if (podeMexerNoPagamento(p)) acoes.append(criarRecebimento(d.id, p, "avisoLista"));
     const etapa = proximaEtapa[p.situacao];
@@ -1010,7 +1001,185 @@ function criarBancoGerente(f, banco, pedidos, autor) {
   };
 }
 
-// 10. CONEXÃO
+// 10. PEDIDOS PELA PÁGINA: o cliente envia, a equipe confere e aceita.
+// Telefone e endereço ficam na coleção solicitacoes, que a cozinha não lê.
+const diasDeGuarda = 30;    // depois disso, os dados do cliente são apagados quando um gerente entra
+let solicitacoes = [];      // últimas 24 horas
+let taxasDigitadas = {};
+let lojaAceita = null;
+
+const enderecoDe = (x) => x.endereco + (x.referencia ? ` (${x.referencia})` : "");
+const aguardando = () => solicitacoes.filter((x) => x.situacao === "aguardando");
+
+function linkWhats(x, mensagem) {
+  const link = document.createElement("a");
+  link.href = `https://wa.me/55${x.telefone}?text=${encodeURIComponent(mensagem)}`;
+  link.target = "_blank";
+  link.rel = "noopener";
+  link.textContent = `WhatsApp (${x.telefone.slice(0, 2)}) ${x.telefone.slice(2)}`;
+  return link;
+}
+
+// Usa sempre o preço do nosso cardápio, e não o que veio da página
+function itensDaSolicitacao(x) {
+  return x.itens.map((i) => {
+    const p = produtos.find((y) => y.id === i.id);
+    return p && { id: p.id, nome: p.nome, preco: p.preco, quantidade: i.quantidade, ...(i.obs ? { obs: i.obs } : {}) };
+  });
+}
+
+function limparOnline() {
+  solicitacoes = [];
+  taxasDigitadas = {};
+  lojaAceita = null;
+  el("avisoOnline").textContent = "";
+  mostrarOnline();
+  mostrarLoja();
+}
+
+function mostrarLoja() {
+  el("chaveLoja").disabled = lojaAceita === null;
+  el("chaveLoja").textContent = lojaAceita ? "Parar de receber pedidos" : "Começar a receber pedidos";
+  el("chaveLoja").className = lojaAceita ? "recusar" : "verde";
+  el("estadoLoja").textContent = lojaAceita === null ? "" : lojaAceita
+    ? "Página ligada: recebe pedidos de terça a domingo, das 18h às 22h."
+    : "Página desligada: o cliente vê o cardápio, mas não consegue pedir.";
+}
+el("chaveLoja").onclick = async () => {
+  const ligar = !lojaAceita;
+  if (!confirm(ligar ? "Ligar os pedidos pela página?" : "Desligar os pedidos pela página?")) return;
+  el("chaveLoja").disabled = true;
+  el("avisoOnline").textContent = "";
+  try {
+    await bancoOnline.mudarLoja(ligar);
+  } catch (erro) {
+    console.error(erro);
+    el("avisoOnline").textContent = "Não foi possível mudar: " + (erro.code || erro.message);
+  }
+  mostrarLoja();
+};
+
+function mostrarOnline() {
+  const lista = aguardando();
+  // Guarda onde a pessoa está digitando, porque a lista é refeita quando chega pedido
+  const foco = document.activeElement?.dataset?.taxa;
+  el("qtdOnline").textContent = lista.length;
+  el("areaOnline").classList.toggle("chamando", lista.length > 0);
+  el("irPedidos").textContent = lista.length ? `Pedidos (${lista.length})` : "Pedidos";
+  el("cartoesOnline").innerHTML = "";
+  for (const x of lista) {
+    const itens = itensDaSolicitacao(x);
+    const invalido = itens.some((i) => !i);
+    const subtotal = invalido ? 0 : itens.reduce((s, i) => s + i.preco * i.quantidade, 0);
+    const entrega = x.tipo === "Entrega";
+    const cartao = document.createElement("article");
+    cartao.className = "online";
+    const linha = (texto, classe = "") => {
+      const p = document.createElement("p");
+      p.textContent = texto;
+      p.className = classe;
+      cartao.append(p);
+      return p;
+    };
+    const titulo = document.createElement("strong");
+    titulo.textContent = `${codigo(x.id)} ${x.cliente} | ${x.tipo}`;
+    cartao.append(titulo);
+    linha(`Enviado às ${x.criadoEm.toDate().toLocaleTimeString("pt-BR", { timeStyle: "short" })} | Pagamento: ${formasPagamento[x.pagamento]}`);
+    if (entrega) linha("Endereço: " + enderecoDe(x));
+    const ul = document.createElement("ul");
+    itens.forEach((i) => {
+      const li = document.createElement("li");
+      li.textContent = i ? `${i.quantidade}x ${i.nome} | ${formatar(i.preco * i.quantidade)}${i.obs ? ` | ${i.obs}` : ""}` : "Produto fora do cardápio";
+      ul.append(li);
+    });
+    cartao.append(ul);
+    if (invalido) linha("Há um produto que não existe mais no cardápio. Recuse e combine pelo WhatsApp.", "negativo");
+    else if (subtotal !== x.subtotal) linha(`O cliente viu ${formatar(x.subtotal)} na página. Avise-o sobre o valor atual.`, "negativo");
+    if (itens.some((i) => i && produtos.find((p) => p.id === i.id).maiorDe18)) linha("Bebida alcoólica: conferir documento (maior de 18 anos).", "negativo");
+    const total = linha("", "total");
+    const taxa = () => (entrega ? lerValor(taxasDigitadas[x.id] || "") : 0);
+    const contato = document.createElement("p");
+    cartao.append(contato);
+    const atualizar = () => {
+      total.textContent = taxa() === null ? `Subtotal: ${formatar(subtotal)} + taxa` : `Total: ${formatar(subtotal + taxa())}`;
+      const resumo = itens.filter(Boolean).map((i) => `${i.quantidade}x ${i.nome}`).join(", ");
+      const valores = !entrega ? `Total: ${formatar(subtotal)}, para retirar na loja.`
+        : `Subtotal: ${formatar(subtotal)}. Taxa de entrega: ${taxa() === null ? "R$ ___" : formatar(taxa()) + `. Total: ${formatar(subtotal + taxa())}`}.`;
+      const link = linkWhats(x, `Olá, ${x.cliente}! Aqui é da GranBurguer. Recebemos o seu pedido ${codigo(x.id)}: ${resumo}. ${valores} Podemos confirmar?`);
+      link.className = "whats";
+      contato.replaceChildren(link);
+    };
+    if (entrega) {
+      const rotulo = document.createElement("label");
+      const campo = document.createElement("input");
+      campo.inputMode = "decimal";
+      campo.placeholder = "Ex.: 8,00";
+      campo.value = taxasDigitadas[x.id] || "";
+      campo.dataset.taxa = x.id;
+      campo.oninput = () => { taxasDigitadas[x.id] = campo.value; atualizar(); };
+      rotulo.append("Taxa de entrega (R$) ", campo);
+      contato.before(rotulo);
+    }
+    atualizar();
+    const acoes = document.createElement("div");
+    acoes.className = "acoes";
+    const aceitar = criarBotao("Aceitar e mandar para a cozinha", async () => {
+      if (taxa() === null) { el("avisoOnline").textContent = `Digite a taxa de entrega do pedido ${codigo(x.id)}. Digite 0 se não houver.`; return; }
+      if (!confirm(`Aceitar o pedido ${codigo(x.id)} de ${x.cliente}? Total: ${formatar(subtotal + taxa())}.`)) return;
+      await bancoOnline.aceitar(x.id, { cliente: x.cliente, taxaEntrega: taxa(), tipo: x.tipo, itens, total: subtotal + taxa(), situacao: "recebido" });
+    }, "avisoOnline", "aceitar o pedido");
+    aceitar.className = "verde";
+    aceitar.disabled = invalido;
+    const recusar = criarBotao("Recusar", async () => {
+      if (confirm(`Recusar o pedido ${codigo(x.id)} de ${x.cliente}? Avise o cliente pelo WhatsApp.`)) await bancoOnline.recusar(x.id);
+    }, "avisoOnline", "recusar o pedido");
+    recusar.className = "recusar";
+    acoes.append(aceitar, recusar);
+    cartao.append(acoes);
+    el("cartoesOnline").append(cartao);
+    if (foco === x.id) { const c = cartao.querySelector("input"); c.focus(); c.setSelectionRange(c.value.length, c.value.length); }
+  }
+}
+// Enquanto houver pedido esperando, o aviso sonoro repete a cada 30 segundos
+setInterval(() => { if (aguardando().length) tocarSom(); }, 30000);
+
+function criarBancoOnline(f, banco, pedidos, autor) {
+  const col = f.collection(banco, "solicitacoes");
+  const loja = f.doc(banco, "config", "loja");
+  const responder = (situacao) => ({ situacao, respondidoPor: autor, respondidoEm: f.serverTimestamp() });
+  const falhou = (erro) => { el("avisoOnline").textContent = "Erro ao ler os pedidos da página: " + erro.code; };
+  let conhecidos = new Set();
+  const parar = [
+    f.onSnapshot(f.query(col, f.where("criadoEm", ">=", new Date(Date.now() - 24 * 3600 * 1000)), f.orderBy("criadoEm"), f.limit(300)), (r) => {
+      solicitacoes = r.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) }));
+      const novos = aguardando().some((x) => !conhecidos.has(x.id));
+      conhecidos = new Set(solicitacoes.map((x) => x.id));
+      mostrarOnline();
+      mostrarListas();
+      if (novos) tocarSom();
+    }, falhou),
+    f.onSnapshot(loja, (d) => { lojaAceita = d.data()?.aceita === true; mostrarLoja(); }, falhou),
+  ];
+  return {
+    parar: () => parar.forEach((p) => p()),
+    mudarLoja: (aceita) => f.setDoc(loja, { aceita, por: autor, em: f.serverTimestamp() }),
+    recusar: (id) => f.updateDoc(f.doc(banco, "solicitacoes", id), responder("recusado")),
+    // As duas gravações valem juntas: ou o pedido entra e a solicitação é aceita, ou nada muda
+    aceitar(id, dados) {
+      const lote = f.writeBatch(banco);
+      lote.set(f.doc(banco, "pedidos", id), { ...dados, criadoPor: autor, criadoEm: f.serverTimestamp() });
+      lote.update(f.doc(banco, "solicitacoes", id), responder("aceito"));
+      return lote.commit();
+    },
+    async apagarAntigos() {
+      const limite = new Date(Date.now() - diasDeGuarda * 24 * 3600 * 1000);
+      const r = await f.getDocs(f.query(col, f.where("criadoEm", "<", limite), f.limit(300)));
+      await Promise.all(r.docs.map((d) => f.deleteDoc(f.doc(banco, "solicitacoes", d.id))));
+    },
+  };
+}
+
+// 11. CONEXÃO
 async function conectar() {
   try {
     const base = "https://www.gstatic.com/firebasejs/13.5.1/";
@@ -1071,6 +1240,8 @@ async function conectar() {
       mostrarSistema();
       if (podeVerCozinha.includes(usuario.funcao)) pararCozinha = ouvirCozinha(f, pedidos);
       if (podeCriar.includes(usuario.funcao)) {
+        bancoOnline = criarBancoOnline(f, banco, pedidos, autor);
+        if (usuario.funcao === "gerente") bancoOnline.apagarAntigos().catch((erro) => console.warn("Limpeza de dados antigos:", erro));
         const falhou = (erro) => { el("avisoLista").textContent = "Erro ao ler os pedidos: " + erro.code; };
         const parar = [
           f.onSnapshot(f.query(pedidos, f.where("situacao", "in", ["recebido", "em preparo", "pronto"])),
