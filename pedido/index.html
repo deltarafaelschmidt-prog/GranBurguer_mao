@@ -38,7 +38,16 @@ legend { font-weight: bold; padding: 0; margin-bottom: 6px; }
 fieldset label { margin: 0; font-weight: normal; border: 2px solid #ccc; border-radius: 8px; padding: 10px 14px; cursor: pointer; }
 fieldset label:has(:checked) { border-color: var(--laranja); background: #fff4e2; }
 .item { border-bottom: 1px solid #eee; padding: 10px 0; }
+.topoItem { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .item input { font-size: .95rem; padding: 9px; }
+.adicionais { width: 100%; margin: 6px 0; }
+.adicionais summary { cursor: pointer; padding: 9px 12px; border-radius: 6px; background: #fff1d6; font-weight: bold; }
+.adicionais small { display: block; padding: 8px 4px 0; }
+.adicionais div { display: flex; align-items: center; gap: 10px; padding: 6px 4px; border-bottom: 1px solid #eee; }
+.adicionais div span { flex: 1; }
+.adicionais div b { min-width: 16px; text-align: center; }
+.adicionais div button { width: 40px; height: 40px; padding: 0; font-size: 1.2rem; font-weight: bold; background: #ffb400; color: #111; }
+.produto .escolher { display: inline-block; margin-top: 4px; color: var(--laranja); font-weight: bold; }
 .valor { font-size: 1.2rem; font-weight: bold; }
 .grande { width: 100%; padding: 15px; background: var(--verde); color: white; font-weight: bold; font-size: 1.1rem; }
 .nota { font-size: .9rem; color: #555; }
@@ -105,7 +114,8 @@ footer a { color: var(--laranja); }
 <footer>GranBurguer | <a href="https://wa.me/5592993379527" target="_blank" rel="noopener">WhatsApp (92) 99337-9527</a> | <a href="../">Voltar ao site</a></footer>
 <div id="barra" hidden><a class="grande" href="#resumo">Ver pedido | <span id="totalBarra"></span></a></div>
 
-<script src="../sistema/cardapio.js?v=7"></script>
+<script src="../sistema/cardapio.js?v=8"></script>
+<script src="../sistema/itens.js?v=8"></script>
 <script>
 // 1. FIREBASE: o mesmo projeto do sistema. Quem protege os dados são as regras do Firestore.
 const firebaseConfig = {
@@ -122,7 +132,7 @@ const abre = 18;
 const fecha = 22;
 const diasFechados = ["Mon"];   // segunda-feira
 const whatsLoja = "5592993379527";
-const maximoDeProdutos = 12;    // produtos diferentes por pedido
+const maximoDeProdutos = 12;    // linhas por pedido
 const maximoPorProduto = 20;
 
 const el = (id) => document.getElementById(id);
@@ -130,7 +140,7 @@ const formatar = (c) => (c / 100).toLocaleString("pt-BR", { style: "currency", c
 const escolhido = (nome) => document.querySelector(`[name=${nome}]:checked`)?.value;
 const formas = { pix: "Pix", credito: "crédito", debito: "débito" };
 
-let carrinho = [];          // { id, quantidade, obs }
+let carrinho = [];          // { id, nome, preco, quantidade, obs, adicionais }
 let ligada = null;          // chave da equipe: true, false ou null (ainda não sei)
 let falha = false;
 let banco = null;
@@ -158,22 +168,30 @@ function mostrarEstado() {
 
 // 3. CARDÁPIO E CARRINHO
 const produto = (id) => produtos.find((p) => p.id === id);
-const subtotal = () => carrinho.reduce((s, i) => s + produto(i.id).preco * i.quantidade, 0);
+const subtotal = () => carrinho.reduce((s, i) => s + totalDoItem(i), 0);
 
 function mudar(id, n) {
-  const item = carrinho.find((i) => i.id === id);
-  if (item) item.quantidade = Math.min(maximoPorProduto, item.quantidade + n);
+  const linhas = carrinho.filter((i) => i.id === id);
+  // O + junta com a linha simples do mesmo produto; o − tira da última linha dele
+  const item = n > 0 ? linhas.find((i) => !i.adicionais.length && !i.obs.trim()) : linhas.at(-1);
+  if (item) mudarLinha(item, n);
   else if (n > 0) {
-    if (carrinho.length >= maximoDeProdutos) { alertar(`Escolha até ${maximoDeProdutos} produtos diferentes. Para pedidos maiores, fale pelo WhatsApp.`); return; }
-    carrinho.push({ id, quantidade: 1, obs: "" });
+    if (carrinho.length >= maximoDeProdutos) { alertar(`Escolha até ${maximoDeProdutos} itens. Para pedidos maiores, fale pelo WhatsApp.`); return; }
+    const p = produto(id);
+    carrinho.push({ id, nome: p.nome, preco: p.preco, quantidade: 1, obs: "", adicionais: [] });
+    alertar("");
+    mostrarCarrinho();
   }
+}
+function mudarLinha(item, n) {
+  item.quantidade = Math.min(maximoPorProduto, item.quantidade + n);
   carrinho = carrinho.filter((i) => i.quantidade > 0);
   alertar("");
   mostrarCarrinho();
 }
 const alertar = (texto) => { el("erro").textContent = texto; };
 
-function controles(id, nome) {
+function controles(nome, menosUm, maisUm) {
   const caixa = document.createElement("div");
   caixa.className = "qtd";
   caixa.style.flex = "none";
@@ -185,9 +203,8 @@ function controles(id, nome) {
   menos.textContent = "−"; mais.textContent = "+";
   menos.setAttribute("aria-label", "Remover um " + nome);
   mais.setAttribute("aria-label", "Adicionar " + nome);
-  menos.onclick = () => mudar(id, -1);
-  mais.onclick = () => mudar(id, 1);
-  numero.dataset.id = id;
+  menos.onclick = menosUm;
+  mais.onclick = maisUm;
   caixa.append(menos, numero, mais);
   return caixa;
 }
@@ -217,7 +234,18 @@ function mostrarCardapio() {
         aviso.textContent = "Venda proibida para menores de 18 anos. Pediremos documento.";
         texto.append(aviso);
       }
-      linha.append(texto, controles(p.id, p.nome));
+      if (aceitaAdicionais(p.id)) {
+        const escolher = document.createElement("a");
+        escolher.className = "escolher";
+        escolher.href = "#resumo";
+        escolher.textContent = "Escolher adicionais";
+        escolher.dataset.escolher = p.id;
+        escolher.onclick = () => { carrinho.filter((i) => i.id === p.id).at(-1).aberto = true; mostrarCarrinho(); };
+        texto.append(document.createElement("br"), escolher);
+      }
+      const caixa = controles(p.nome, () => mudar(p.id, -1), () => mudar(p.id, 1));
+      caixa.children[1].dataset.id = p.id;
+      linha.append(texto, caixa);
       el("cardapio").append(linha);
     }
   }
@@ -225,25 +253,34 @@ function mostrarCardapio() {
 
 function mostrarCarrinho() {
   for (const n of document.querySelectorAll("[data-id]")) {
-    const q = carrinho.find((i) => i.id === Number(n.dataset.id))?.quantidade || 0;
+    const q = carrinho.filter((i) => i.id === Number(n.dataset.id)).reduce((s, i) => s + i.quantidade, 0);
     n.textContent = q || "";
     n.previousSibling.style.visibility = q ? "visible" : "hidden";
   }
+  for (const a of document.querySelectorAll("[data-escolher]")) a.style.display = carrinho.some((i) => i.id === Number(a.dataset.escolher)) ? "" : "none";
   el("itens").innerHTML = "";
   if (!carrinho.length) el("itens").append("Escolha os produtos no cardápio acima.");
-  for (const i of carrinho) {
-    const p = produto(i.id);
+  carrinho.forEach((i, posicao) => {
     const linha = document.createElement("div");
     linha.className = "item";
     const obs = document.createElement("input");
     obs.placeholder = "Observação (ex.: sem cebola)";
     obs.maxLength = 120;
     obs.value = i.obs;
-    obs.setAttribute("aria-label", "Observação de " + p.nome);
+    obs.setAttribute("aria-label", "Observação de " + i.nome);
     obs.oninput = () => { i.obs = obs.value; };
-    linha.append(`${i.quantidade}x ${p.nome} | ${formatar(p.preco * i.quantidade)}`, obs);
+    const topo = document.createElement("div");
+    topo.className = "topoItem";
+    const texto = document.createElement("span");
+    texto.textContent = `${i.nome} | ${formatar(totalDoItem(i))}`;
+    const caixa = controles(`${i.nome}, linha ${posicao + 1}`, () => mudarLinha(i, -1), () => mudarLinha(i, 1));
+    caixa.children[1].textContent = i.quantidade;
+    topo.append(texto, caixa);
+    linha.append(topo);
+    if (aceitaAdicionais(i.id)) linha.append(criarSeletor(i, posicao, mostrarCarrinho, formatar));
+    linha.append(obs);
     el("itens").append(linha);
-  }
+  });
   el("subtotal").textContent = el("totalBarra").textContent = formatar(subtotal());
   el("barra").hidden = !carrinho.length;
   mostrarEstado();
@@ -287,7 +324,7 @@ el("formulario").onsubmit = async (evento) => {
     await banco.enviar(idDoPedido, {
       cliente, telefone, tipo, endereco, pagamento,
       referencia: tipo === "Entrega" ? el("referencia").value.trim() : "",
-      itens: carrinho.map((i) => ({ id: i.id, quantidade: i.quantidade, obs: i.obs.trim() })),
+      itens: carrinho.map((i) => ({ id: i.id, quantidade: i.quantidade, obs: i.obs.trim(), adicionais: codificarAdicionais(i) })),
       subtotal: subtotal(), situacao: "aguardando",
     });
     mostrarFim(tipo, cliente, pagamento);
