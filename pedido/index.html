@@ -40,6 +40,12 @@ fieldset label:has(:checked) { border-color: var(--laranja); background: #fff4e2
 .item { border-bottom: 1px solid #eee; padding: 10px 0; }
 .topoItem { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .item input { font-size: .95rem; padding: 9px; }
+.escolha { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; margin: 6px 0; padding: 8px; border: 2px solid #ddd; border-radius: 6px; }
+.escolha.falta { border-color: #c62828; }
+.escolha b { width: 100%; }
+.escolha.falta b { color: #b00020; }
+.escolha button { background: #eee; color: #222; padding: 9px 12px; border-radius: 6px; }
+.escolha button[aria-pressed=true] { background: #1b7a34; color: white; font-weight: bold; }
 .adicionais { width: 100%; margin: 6px 0; }
 .adicionais summary { cursor: pointer; padding: 9px 12px; border-radius: 6px; background: #fff1d6; font-weight: bold; }
 .adicionais small { display: block; padding: 8px 4px 0; }
@@ -114,8 +120,8 @@ footer a { color: var(--laranja); }
 <footer>GranBurguer | <a href="https://wa.me/5592993379527" target="_blank" rel="noopener">WhatsApp (92) 99337-9527</a> | <a href="../">Voltar ao site</a></footer>
 <div id="barra" hidden><a class="grande" href="#resumo">Ver pedido | <span id="totalBarra"></span></a></div>
 
-<script src="../sistema/cardapio.js?v=8"></script>
-<script src="../sistema/itens.js?v=8"></script>
+<script src="../sistema/cardapio.js?v=9"></script>
+<script src="../sistema/itens.js?v=9"></script>
 <script>
 // 1. FIREBASE: o mesmo projeto do sistema. Quem protege os dados são as regras do Firestore.
 const firebaseConfig = {
@@ -140,7 +146,7 @@ const formatar = (c) => (c / 100).toLocaleString("pt-BR", { style: "currency", c
 const escolhido = (nome) => document.querySelector(`[name=${nome}]:checked`)?.value;
 const formas = { pix: "Pix", credito: "crédito", debito: "débito" };
 
-let carrinho = [];          // { id, nome, preco, quantidade, obs, adicionais }
+let carrinho = [];          // { id, nome, preco, quantidade, obs, adicionais, escolhas }
 let ligada = null;          // chave da equipe: true, false ou null (ainda não sei)
 let falha = false;
 let banco = null;
@@ -173,12 +179,12 @@ const subtotal = () => carrinho.reduce((s, i) => s + totalDoItem(i), 0);
 function mudar(id, n) {
   const linhas = carrinho.filter((i) => i.id === id);
   // O + junta com a linha simples do mesmo produto; o − tira da última linha dele
-  const item = n > 0 ? linhas.find((i) => !i.adicionais.length && !i.obs.trim()) : linhas.at(-1);
+  const item = n > 0 ? linhas.find(itemSimples) : linhas.at(-1);
   if (item) mudarLinha(item, n);
   else if (n > 0) {
     if (carrinho.length >= maximoDeProdutos) { alertar(`Escolha até ${maximoDeProdutos} itens. Para pedidos maiores, fale pelo WhatsApp.`); return; }
     const p = produto(id);
-    carrinho.push({ id, nome: p.nome, preco: p.preco, quantidade: 1, obs: "", adicionais: [] });
+    carrinho.push({ id, nome: p.nome, preco: p.preco, quantidade: 1, obs: "", adicionais: [], escolhas: [] });
     alertar("");
     mostrarCarrinho();
   }
@@ -238,7 +244,7 @@ function mostrarCardapio() {
         const escolher = document.createElement("a");
         escolher.className = "escolher";
         escolher.href = "#resumo";
-        escolher.textContent = "Escolher adicionais";
+        escolher.textContent = escolhasDoProduto(p.id).length ? `Escolher ${escolhasDoProduto(p.id).map((g) => g.titulo.toLowerCase()).join(", ")} e adicionais` : "Escolher adicionais";
         escolher.dataset.escolher = p.id;
         escolher.onclick = () => { carrinho.filter((i) => i.id === p.id).at(-1).aberto = true; mostrarCarrinho(); };
         texto.append(document.createElement("br"), escolher);
@@ -276,7 +282,7 @@ function mostrarCarrinho() {
     const caixa = controles(`${i.nome}, linha ${posicao + 1}`, () => mudarLinha(i, -1), () => mudarLinha(i, 1));
     caixa.children[1].textContent = i.quantidade;
     topo.append(texto, caixa);
-    linha.append(topo);
+    linha.append(topo, ...criarEscolhas(i, posicao, mostrarCarrinho));
     if (aceitaAdicionais(i.id)) linha.append(criarSeletor(i, posicao, mostrarCarrinho, formatar));
     linha.append(obs);
     el("itens").append(linha);
@@ -309,6 +315,11 @@ el("formulario").onsubmit = async (evento) => {
   const endereco = tipo === "Entrega" ? el("endereco").value.trim() : "";
   const falta = (texto, campo) => { alertar(texto); if (campo) el(campo).focus(); };
   if (!carrinho.length) return falta("Escolha pelo menos um produto.");
+  const semEscolha = carrinho.find((i) => escolhasQueFaltam(i).length);
+  if (semEscolha) {
+    document.querySelector("#itens .falta button").focus();
+    return falta(`Escolha: ${escolhasQueFaltam(semEscolha).join(", ").toLowerCase()} do ${semEscolha.nome}.`);
+  }
   if (!tipo) return falta("Escolha entrega ou retirada.");
   if (!cliente) return falta("Informe o seu nome.", "nome");
   if (!telefone) return falta("Informe um WhatsApp válido, com DDD.", "telefone");
@@ -324,7 +335,7 @@ el("formulario").onsubmit = async (evento) => {
     await banco.enviar(idDoPedido, {
       cliente, telefone, tipo, endereco, pagamento,
       referencia: tipo === "Entrega" ? el("referencia").value.trim() : "",
-      itens: carrinho.map((i) => ({ id: i.id, quantidade: i.quantidade, obs: i.obs.trim(), adicionais: codificarAdicionais(i) })),
+      itens: carrinho.map((i) => ({ id: i.id, quantidade: i.quantidade, obs: i.obs.trim(), adicionais: codificarExtras(i) })),
       subtotal: subtotal(), situacao: "aguardando",
     });
     mostrarFim(tipo, cliente, pagamento);
