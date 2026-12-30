@@ -90,9 +90,30 @@ th:not(:first-child), td:not(:first-child) { text-align: right; }
 .adicionais div span { flex: 1; }
 .adicionais div b { min-width: 16px; text-align: center; }
 .adicionais div button { width: 40px; height: 40px; padding: 0; font-size: 1.2rem; font-weight: bold; background: #ffb400; color: #111; }
+.cartao button[aria-label^="Imprimir"] { background: #eee; color: #222; font-weight: normal; font-size: 1rem; padding: 10px; margin-top: 8px; }
 .cartao .extra { color: #9a4b00; }
 .online .whats { display: inline-block; padding: 10px; border-radius: 6px; background: #e4f4e8; color: #14532d; }
 .recusar { background: #f7dcdc; color: #8c1414; }
+#faixaProntos { background: #1b7a34; color: white; font-size: 1.15rem; font-weight: bold; padding: 12px 20px; }
+li.pronto { background: #dff3e4; padding-left: 8px; padding-right: 8px; }
+#impressao { display: none; }
+@page { margin: 2mm 5mm; }
+@media print {
+  body { background: white; }
+  body > *:not(#impressao) { display: none !important; }
+  #impressao { display: block; width: 100%; max-width: 70mm; color: black; font: 13px/1.35 Arial, sans-serif; overflow-wrap: anywhere; }
+  #impressao h1 { color: black; font-size: 17px; text-align: center; }
+  #impressao .codigo { font-size: 24px; font-weight: bold; text-align: center; margin: 4px 0; }
+  #impressao p { margin: 3px 0; }
+  #impressao .bloco { border-top: 1px dashed black; margin-top: 6px; padding-top: 6px; }
+  #impressao .item { margin-bottom: 6px; }
+  #impressao .linha { display: flex; justify-content: space-between; gap: 6px; }
+  #impressao .linha span:last-child { white-space: nowrap; }
+  #impressao .detalhe { padding-left: 10px; font-weight: bold; }
+  #impressao .forte { font-size: 17px; font-weight: bold; }
+  #impressao .centro { text-align: center; }
+  #impressao.cozinhaVia { font-size: 16px; }
+}
 .negativo { color: #b00020; }
 .anulada { text-decoration: line-through; color: #777; }
 @media (max-width: 800px) { .colunas { grid-template-columns: 1fr; } main { grid-template-columns: 1fr; } .comanda { position: static; max-height: none; } }
@@ -104,6 +125,8 @@ th:not(:first-child), td:not(:first-child) { text-align: right; }
   <nav id="menu" hidden><button id="irPedidos">Pedidos</button><button id="irCozinha">Cozinha</button><button id="irCaixa">Caixa</button><button id="irRelatorios">Relatórios</button></nav>
   <div id="usuario" hidden><span id="nomeUsuario"></span><button id="sair">Sair</button></div>
 </header>
+
+<div id="faixaProntos" role="status" hidden></div>
 
 <section id="telaLogin">
   <h2>Entrar no sistema</h2>
@@ -119,7 +142,7 @@ th:not(:first-child), td:not(:first-child) { text-align: right; }
   <section class="larga" id="areaOnline" hidden>
     <div class="topoCozinha">
       <h2>Pedidos pela página: <span id="qtdOnline">0</span> aguardando</h2>
-      <button id="chaveLoja" disabled>...</button>
+      <div class="acoes"><button id="testarPronto">Testar som de pronto</button><button id="chaveLoja" disabled>...</button></div>
     </div>
     <p id="estadoLoja" role="status"></p>
     <p id="avisoOnline" class="negativo" role="status"></p>
@@ -215,6 +238,8 @@ th:not(:first-child), td:not(:first-child) { text-align: right; }
     <section><h2>Em preparo (<span id="qtdPreparo">0</span>)</h2><div class="cartoes" id="colPreparo"></div></section>
   </div>
 </div>
+
+<div id="impressao"></div>
 
 <script src="cardapio.js?v=9"></script>
 <script src="itens.js?v=9"></script>
@@ -389,6 +414,10 @@ function mostrarLogin() {
   limparPedido();
   pedidosAbertos = [];
   pedidosRecentes = [];
+  prontosConhecidos = null;
+  el("faixaProntos").hidden = true;
+  el("faixaProntos").textContent = "";
+  el("impressao").innerHTML = "";
   mostrarConcluidos(false);
   mostrarListas();
   el("aviso").textContent = "";
@@ -542,6 +571,8 @@ function preencherLista(destino, docs) {
       texto.append(contato);
     }
     acoes.className = "acoes";
+    if (p.situacao === "pronto") linha.className = "pronto";
+    acoes.append(botaoImprimir(d.id, p));
     if (podeMexerNoPagamento(p)) acoes.append(criarRecebimento(d.id, p, "avisoLista"));
     const etapa = proximaEtapa[p.situacao];
     if (etapa && etapa.quem.includes(usuario.funcao)) {
@@ -564,22 +595,104 @@ const minutosAtraso = 25;    // borda vermelha
 let filaCozinha = [];
 let audio = null;
 
-function tocarSom() {
+// Cada aviso tem o seu som: [frequência, início, duração]
+const sons = {
+  novo: [[880, 0, 0.2], [880, 0.3, 0.2]],                          // pedido novo: dois toques iguais
+  pronto: [[523, 0, 0.18], [659, 0.2, 0.18], [1047, 0.4, 0.5]],    // pedido pronto: três notas subindo
+};
+function tocarSom(qual = "novo") {
   try {
     audio = audio || new AudioContext();
     audio.resume();
-    for (const inicio of [0, 0.3]) {
+    for (const [frequencia, inicio, duracao] of sons[qual]) {
       const nota = audio.createOscillator();
       const volume = audio.createGain();
-      nota.frequency.value = 880;
+      nota.frequency.value = frequencia;
       volume.gain.value = 0.3;
       nota.connect(volume).connect(audio.destination);
       nota.start(audio.currentTime + inicio);
-      nota.stop(audio.currentTime + inicio + 0.2);
+      nota.stop(audio.currentTime + inicio + duracao);
     }
   } catch (erro) { console.error(erro); }
 }
-el("testarSom").onclick = tocarSom;
+// O navegador só libera o som depois de um toque na página
+document.addEventListener("pointerdown", () => {
+  try { audio = audio || new AudioContext(); audio.resume(); } catch (erro) { console.error(erro); }
+});
+
+// PEDIDO PRONTO: avisa quem atende, em qualquer tela que não seja a da cozinha
+let prontosConhecidos = null;
+function mostrarProntos(docs) {
+  const prontos = docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) })).filter((p) => p.situacao === "pronto");
+  const chegou = prontosConhecidos && prontos.some((p) => !prontosConhecidos.has(p.id));
+  prontosConhecidos = new Set(prontos.map((p) => p.id));
+  el("faixaProntos").hidden = !prontos.length;
+  el("faixaProntos").textContent = "Pronto: " + prontos.map((p) => `${codigo(p.id)} ${p.cliente || ""} (${p.tipo})`).join(" | ");
+  if (chegou && el("cozinha").hidden) tocarSom("pronto");
+}
+el("testarPronto").onclick = () => tocarSom("pronto");
+
+// IMPRESSÃO: serve para impressora térmica (58 ou 80 mm) e para folha comum.
+// A via da cozinha sai sem preços, telefone e endereço.
+function imprimirPedido(id, p, viaCozinha = false) {
+  const folha = el("impressao");
+  folha.innerHTML = "";
+  folha.className = viaCozinha ? "cozinhaVia" : "";
+  const por = (texto, classe = "", onde = folha, tipo = "p") => {
+    const x = document.createElement(tipo);
+    x.textContent = texto;
+    x.className = classe;
+    onde.append(x);
+    return x;
+  };
+  const par = (texto, valor, classe = "", onde = folha) => {
+    const x = por("", "linha " + classe, onde, "div");
+    por(texto, "", x, "span");
+    por(valor, "", x, "span");
+  };
+  const bloco = () => por("", "bloco", folha, "div");
+  const quando = p.criadoEm ? p.criadoEm.toDate() : new Date(p.criado);
+  por(viaCozinha ? "COZINHA" : "GranBurguer", "", folha, "h1");
+  por(codigo(id), "codigo");
+  por(quando.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }), "centro");
+  por(`${p.tipo}${p.cliente ? ` | ${p.cliente}` : ""}`, "forte centro");
+  const lista = bloco();
+  for (const i of p.itens) {
+    const item = por("", "item", lista, "div");
+    if (viaCozinha) por(`${i.quantidade}x ${i.nome}`, "forte", item);
+    else par(`${i.quantidade}x ${i.nome}`, formatar(totalDoItem(i)), "", item);
+    for (const texto of [textoEscolhas(i), textoAdicionais(i), i.obs && "Obs.: " + i.obs].filter(Boolean)) por(texto, "detalhe", item);
+  }
+  if (!viaCozinha) {
+    const valores = bloco();
+    if (p.taxaEntrega) {
+      par("Subtotal", formatar(p.total - p.taxaEntrega), "", valores);
+      par("Taxa de entrega", formatar(p.taxaEntrega), "", valores);
+    }
+    par("TOTAL", formatar(p.total), "forte", valores);
+    const online = solicitacoes.find((x) => x.id === id);
+    por(p.situacao === "cancelado" ? "PEDIDO CANCELADO" : p.pagamento ? `PAGO: ${formasPagamento[p.pagamento.forma]}`
+      : "A RECEBER" + (online ? `: ${formasPagamento[online.pagamento]}` : ""), "forte", valores);
+    if (online) {
+      const contato = bloco();
+      if (online.tipo === "Entrega") por("Entregar em: " + enderecoDe(online), "forte", contato);
+      por(`Telefone: (${online.telefone.slice(0, 2)}) ${online.telefone.slice(2)}`, "", contato);
+    }
+    por("Não é documento fiscal", "centro", bloco());
+  }
+  window.print();
+}
+// O conteúdo só é trocado na próxima impressão ou ao sair: limpar antes pode deixar a folha em branco.
+
+function botaoImprimir(id, p, viaCozinha) {
+  const botao = document.createElement("button");
+  botao.type = "button";
+  botao.textContent = "Imprimir";
+  botao.setAttribute("aria-label", "Imprimir o pedido " + codigo(id));
+  botao.onclick = () => imprimirPedido(id, p, viaCozinha);
+  return botao;
+}
+el("testarSom").onclick = () => tocarSom();
 
 function atualizarTempos() {
   for (const cartao of document.querySelectorAll(".cartao")) {
@@ -626,7 +739,7 @@ function mostrarCozinha() {
         itens.append(linha);
       }
       const etapa = proximaEtapa[situacao];
-      cartao.append(topo, itens, criarBotao(etapa.botao, () => mudarSituacao(p.id, etapa.situacao), "avisoCozinha"));
+      cartao.append(topo, itens, criarBotao(etapa.botao, () => mudarSituacao(p.id, etapa.situacao), "avisoCozinha"), botaoImprimir(p.id, p, true));
       el(coluna).append(cartao);
     }
   }
@@ -1282,7 +1395,7 @@ async function conectar() {
         const falhou = (erro) => { el("avisoLista").textContent = "Erro ao ler os pedidos: " + erro.code; };
         const parar = [
           f.onSnapshot(f.query(pedidos, f.where("situacao", "in", ["recebido", "em preparo", "pronto"])),
-            (r) => { pedidosAbertos = r.docs; mostrarListas(); }, falhou),
+            (r) => { pedidosAbertos = r.docs; mostrarListas(); mostrarProntos(r.docs); }, falhou),
           f.onSnapshot(f.query(pedidos, f.orderBy("criadoEm", "desc"), f.limit(50)),
             (r) => { pedidosRecentes = r.docs; mostrarListas(); }, falhou),
         ];
