@@ -77,6 +77,12 @@ th:not(:first-child), td:not(:first-child) { text-align: right; }
 .online { border: 1px solid #ccc; border-radius: 8px; padding: 12px; overflow-wrap: anywhere; }
 .online p { margin: 6px 0; }
 .online input { font: inherit; padding: 8px; width: 120px; }
+.escolha { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; margin: 6px 0; padding: 8px; border: 2px solid #ddd; border-radius: 6px; }
+.escolha.falta { border-color: #c62828; }
+.escolha b { width: 100%; }
+.escolha.falta b { color: #b00020; }
+.escolha button { background: #eee; color: #222; padding: 9px 12px; border-radius: 6px; }
+.escolha button[aria-pressed=true] { background: #1b7a34; color: white; font-weight: bold; }
 .adicionais { width: 100%; margin: 6px 0; }
 .adicionais summary { cursor: pointer; padding: 9px 12px; border-radius: 6px; background: #fff1d6; font-weight: bold; }
 .adicionais small { display: block; padding: 8px 4px 0; }
@@ -210,8 +216,8 @@ th:not(:first-child), td:not(:first-child) { text-align: right; }
   </div>
 </div>
 
-<script src="cardapio.js?v=8"></script>
-<script src="itens.js?v=8"></script>
+<script src="cardapio.js?v=9"></script>
+<script src="itens.js?v=9"></script>
 <script>
 // 1. FIREBASE: dados do seu projeto
 const firebaseConfig = {
@@ -250,8 +256,8 @@ function mostrarCardapio() {
 }
 
 function adicionar(p) {
-  // Junta com a linha igual que ainda não tem adicional nem observação. Senão, abre outra linha.
-  const item = pedido.find((i) => i.id === p.id && !i.adicionais?.length && !i.obs?.trim());
+  // Junta com a linha igual que ainda não tem queijo, adicional nem observação. Senão, abre outra linha.
+  const item = pedido.find((i) => i.id === p.id && itemSimples(i));
   if (item) item.quantidade++;
   else pedido.push({ id: p.id, nome: p.nome, preco: p.preco, quantidade: 1 });
   mostrarPedido();
@@ -311,7 +317,7 @@ function mostrarPedido() {
     obs.value = i.obs || "";
     obs.setAttribute("aria-label", "Observação de " + i.nome);
     obs.oninput = () => { i.obs = obs.value; };
-    linha.append(texto, botoes);
+    linha.append(texto, botoes, ...criarEscolhas(i, posicao, mostrarPedido));
     if (aceitaAdicionais(i.id)) linha.append(criarSeletor(i, posicao, mostrarPedido, formatar));
     linha.append(obs);
     el("pedido").append(linha);
@@ -605,10 +611,11 @@ function mostrarCozinha() {
       for (const i of p.itens) {
         const linha = document.createElement("li");
         linha.textContent = `${i.quantidade}x ${i.nome}`;
-        if (i.adicionais?.length) {
+        const faltam = escolhasQueFaltam(i).map((g) => `${g}: não informado`).join(", ");
+        for (const texto of [textoEscolhas(i), faltam, textoAdicionais(i)].filter(Boolean)) {
           const extra = document.createElement("em");
           extra.className = "extra";
-          extra.textContent = textoAdicionais(i);
+          extra.textContent = texto;
           linha.append(extra);
         }
         if (i.obs) {
@@ -1051,8 +1058,8 @@ function linkWhats(x, mensagem) {
 function itensDaSolicitacao(x) {
   return x.itens.map((i) => {
     const p = produtos.find((y) => y.id === i.id);
-    const extras = p && decodificarAdicionais(p.id, i.adicionais);
-    return extras && { id: p.id, nome: p.nome, preco: p.preco, quantidade: i.quantidade, ...(extras.length ? { adicionais: extras } : {}), ...(i.obs ? { obs: i.obs } : {}) };
+    const extras = p && decodificarExtras(p.id, i.adicionais);
+    return extras && { id: p.id, nome: p.nome, preco: p.preco, quantidade: i.quantidade, ...(extras.escolhas.length ? { escolhas: extras.escolhas } : {}), ...(extras.adicionais.length ? { adicionais: extras.adicionais } : {}), ...(i.obs ? { obs: i.obs } : {}) };
   });
 }
 
@@ -1123,6 +1130,8 @@ function mostrarOnline() {
     cartao.append(ul);
     if (invalido) linha("Há um produto ou adicional que não existe mais no cardápio. Recuse e combine pelo WhatsApp.", "negativo");
     else if (subtotal !== x.subtotal) linha(`O cliente viu ${formatar(x.subtotal)} na página. Avise-o sobre o valor atual.`, "negativo");
+    const incompletos = itens.filter((i) => i && escolhasQueFaltam(i).length);
+    if (incompletos.length) linha(`Confirme com o cliente: ${incompletos.map((i) => `${escolhasQueFaltam(i).join(", ").toLowerCase()} do ${i.nome}`).join("; ")}.`, "negativo");
     if (itens.some((i) => i && produtos.find((p) => p.id === i.id).maiorDe18)) linha("Bebida alcoólica: conferir documento (maior de 18 anos).", "negativo");
     const total = linha("", "total");
     const taxa = () => (entrega ? lerValor(taxasDigitadas[x.id] || "") : 0);
@@ -1287,6 +1296,12 @@ async function conectar() {
 }
 
 el("finalizar").onclick = async () => {
+  const semEscolha = pedido.find((i) => escolhasQueFaltam(i).length);
+  if (semEscolha) {
+    el("aviso").textContent = `Escolha: ${escolhasQueFaltam(semEscolha).join(", ").toLowerCase()} do ${semEscolha.nome}.`;
+    document.querySelector("#pedido .falta button").focus();
+    return;
+  }
   const cliente = el("cliente").value.trim();
   const taxaEntrega = lerTaxa();
   if (!cliente) {
@@ -1299,7 +1314,7 @@ el("finalizar").onclick = async () => {
     el("taxa").focus();
     return;
   }
-  const dados = { cliente, taxaEntrega, tipo: el("tipo").value, itens: pedido.map(({ obs, aberto, adicionais: extras, ...i }) => ({ ...i, ...(extras?.length ? { adicionais: extras } : {}), ...(obs?.trim() ? { obs: obs.trim() } : {}) })), total: calcularTotal(), situacao: "recebido" };
+  const dados = { cliente, taxaEntrega, tipo: el("tipo").value, itens: pedido.map(({ obs, aberto, adicionais: extras, escolhas: marcadas, ...i }) => ({ ...i, ...(marcadas?.length ? { escolhas: marcadas } : {}), ...(extras?.length ? { adicionais: extras } : {}), ...(obs?.trim() ? { obs: obs.trim() } : {}) })), total: calcularTotal(), situacao: "recebido" };
   el("finalizar").disabled = true;
   el("aviso").textContent = "Salvando...";
   try {

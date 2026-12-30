@@ -52,3 +52,18 @@ const adicionais = [
   { id: 106, nome: "Alface", preco: 200 },
   { id: 107, nome: "Tomate", preco: 200 },
 ];
+
+// ESCOLHAS OBRIGATÓRIAS, sem custo: o cliente marca uma opção em cada grupo.
+// "produtos" são os ids que têm a escolha. Os números das opções não podem repetir os dos adicionais.
+const escolhas = [
+  {
+    titulo: "Queijo",
+    produtos: [3, 4, 5, 6, 7, 10, 11, 12, 13, 14, 16, 17],   // sem Gran Tropical e Cheddar Australiano
+    opcoes: [
+      { id: 201, nome: "Mussarela" },
+      { id: 202, nome: "American cheese" },
+      { id: 203, nome: "American cheese picante" },
+      { id: 204, nome: "Cheddar" },
+    ],
+  },
+];
