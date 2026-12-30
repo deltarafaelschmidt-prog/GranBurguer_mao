@@ -40,3 +40,15 @@ const produtos = [
   { id: 30, categoria: "Bebidas", nome: "Soda Italiana Cranberry 400ml", preco: 1190 },
   { id: 31, categoria: "Bebidas", nome: "Cerveja Corona Long Neck", preco: 1190, maiorDe18: true },
 ];
+
+// ADICIONAIS: preço por unidade, em centavos. Valem para as categorias listadas abaixo.
+const categoriasComAdicionais = ["Hambúrgueres", "Combos", "Trios"];
+const adicionais = [
+  { id: 101, nome: "Carne 120g", preco: 1200 },
+  { id: 102, nome: "Queijo", preco: 300 },
+  { id: 103, nome: "Bacon", preco: 600 },
+  { id: 104, nome: "Cebola caramelizada", preco: 500 },
+  { id: 105, nome: "Ovo", preco: 300 },
+  { id: 106, nome: "Alface", preco: 200 },
+  { id: 107, nome: "Tomate", preco: 200 },
+];

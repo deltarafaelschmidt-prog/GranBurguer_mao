@@ -44,7 +44,7 @@ button:disabled { opacity: 0.5; cursor: default; }
 .grade button { background: #fff4d9; border: 1px solid #e8b84a; text-align: left; min-height: 68px; }
 .grade button:hover { background: #ffe5a3; }
 .grade strong { display: block; margin-top: 4px; }
-.comanda { position: sticky; top: 16px; }
+.comanda { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; }
 ul { list-style: none; padding: 0; margin: 12px 0; }
 li { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid #eee; }
 li button { background: #eee; padding: 6px 12px; }
@@ -77,11 +77,19 @@ th:not(:first-child), td:not(:first-child) { text-align: right; }
 .online { border: 1px solid #ccc; border-radius: 8px; padding: 12px; overflow-wrap: anywhere; }
 .online p { margin: 6px 0; }
 .online input { font: inherit; padding: 8px; width: 120px; }
+.adicionais { width: 100%; margin: 6px 0; }
+.adicionais summary { cursor: pointer; padding: 9px 12px; border-radius: 6px; background: #fff1d6; font-weight: bold; }
+.adicionais small { display: block; padding: 8px 4px 0; }
+.adicionais div { display: flex; align-items: center; gap: 10px; padding: 6px 4px; border-bottom: 1px solid #eee; }
+.adicionais div span { flex: 1; }
+.adicionais div b { min-width: 16px; text-align: center; }
+.adicionais div button { width: 40px; height: 40px; padding: 0; font-size: 1.2rem; font-weight: bold; background: #ffb400; color: #111; }
+.cartao .extra { color: #9a4b00; }
 .online .whats { display: inline-block; padding: 10px; border-radius: 6px; background: #e4f4e8; color: #14532d; }
 .recusar { background: #f7dcdc; color: #8c1414; }
 .negativo { color: #b00020; }
 .anulada { text-decoration: line-through; color: #777; }
-@media (max-width: 800px) { .colunas { grid-template-columns: 1fr; } main { grid-template-columns: 1fr; } .comanda { position: static; } }
+@media (max-width: 800px) { .colunas { grid-template-columns: 1fr; } main { grid-template-columns: 1fr; } .comanda { position: static; max-height: none; } }
 </style>
 </head>
 <body>
@@ -202,7 +210,8 @@ th:not(:first-child), td:not(:first-child) { text-align: right; }
   </div>
 </div>
 
-<script src="cardapio.js?v=7"></script>
+<script src="cardapio.js?v=8"></script>
+<script src="itens.js?v=8"></script>
 <script>
 // 1. FIREBASE: dados do seu projeto
 const firebaseConfig = {
@@ -241,15 +250,15 @@ function mostrarCardapio() {
 }
 
 function adicionar(p) {
-  const item = pedido.find((i) => i.id === p.id);
+  // Junta com a linha igual que ainda não tem adicional nem observação. Senão, abre outra linha.
+  const item = pedido.find((i) => i.id === p.id && !i.adicionais?.length && !i.obs?.trim());
   if (item) item.quantidade++;
   else pedido.push({ id: p.id, nome: p.nome, preco: p.preco, quantidade: 1 });
   mostrarPedido();
 }
 
-function remover(id) {
-  const item = pedido.find((i) => i.id === id);
-  item.quantidade--;
+function mudarQuantidade(item, n) {
+  item.quantidade += n;
   pedido = pedido.filter((i) => i.quantidade > 0);
   mostrarPedido();
 }
@@ -262,7 +271,7 @@ function lerValor(digitado) {
 }
 const lerTaxa = () => (el("tipo").value === "Entrega" ? lerValor(el("taxa").value) : 0);
 
-const calcularTotal = () => pedido.reduce((s, i) => s + i.preco * i.quantidade, 0) + (lerTaxa() ?? 0);
+const calcularTotal = () => pedido.reduce((s, i) => s + totalDoItem(i), 0) + (lerTaxa() ?? 0);
 
 el("tipo").onchange = () => {
   el("areaTaxa").hidden = el("tipo").value !== "Entrega";
@@ -280,14 +289,21 @@ function limparPedido() {
 
 function mostrarPedido() {
   el("pedido").innerHTML = "";
-  for (const i of pedido) {
+  pedido.forEach((i, posicao) => {
     const linha = document.createElement("li");
     const texto = document.createElement("span");
-    texto.textContent = `${i.quantidade}x ${i.nome} | ${formatar(i.preco * i.quantidade)}`;
+    texto.textContent = `${i.quantidade}x ${i.nome} | ${formatar(totalDoItem(i))}`;
+    const botoes = document.createElement("div");
+    botoes.className = "acoes";
     const menos = document.createElement("button");
     menos.textContent = "−";
     menos.setAttribute("aria-label", "Remover um " + i.nome);
-    menos.onclick = () => remover(i.id);
+    menos.onclick = () => mudarQuantidade(i, -1);
+    const mais = document.createElement("button");
+    mais.textContent = "+";
+    mais.setAttribute("aria-label", "Mais um " + i.nome);
+    mais.onclick = () => mudarQuantidade(i, 1);
+    botoes.append(menos, mais);
     // Observação para a cozinha, por item (ex.: sem cebola)
     const obs = document.createElement("input");
     obs.placeholder = "Observação (ex.: sem cebola)";
@@ -295,9 +311,11 @@ function mostrarPedido() {
     obs.value = i.obs || "";
     obs.setAttribute("aria-label", "Observação de " + i.nome);
     obs.oninput = () => { i.obs = obs.value; };
-    linha.append(texto, menos, obs);
+    linha.append(texto, botoes);
+    if (aceitaAdicionais(i.id)) linha.append(criarSeletor(i, posicao, mostrarPedido, formatar));
+    linha.append(obs);
     el("pedido").append(linha);
-  }
+  });
   el("total").textContent = formatar(calcularTotal());
   el("finalizar").disabled = pedido.length === 0 || !salvarNoBanco;
 }
@@ -508,7 +526,7 @@ function preencherLista(destino, docs) {
     const autor = p.criadoPor ? ` | por ${p.criadoPor.nome}` : "";
     texto.textContent = `${codigo(d.id)}${p.cliente ? ` ${p.cliente}` : ""} | ${hora} | ${p.tipo} | ${formatar(p.total)} | ${p.situacao} | ${p.pagamento ? `pago (${formasPagamento[p.pagamento.forma]})` : "não pago"}${autor}`;
     itens.className = "itens";
-    itens.textContent = p.itens.map((i) => `${i.quantidade}x ${i.nome}${i.obs ? ` (${i.obs})` : ""}`).join(", ");
+    itens.textContent = p.itens.map(textoDoItem).join(", ");
     texto.append(itens);
     const online = solicitacoes.find((x) => x.id === d.id);
     if (online) {
@@ -587,6 +605,12 @@ function mostrarCozinha() {
       for (const i of p.itens) {
         const linha = document.createElement("li");
         linha.textContent = `${i.quantidade}x ${i.nome}`;
+        if (i.adicionais?.length) {
+          const extra = document.createElement("em");
+          extra.className = "extra";
+          extra.textContent = textoAdicionais(i);
+          linha.append(extra);
+        }
         if (i.obs) {
           const obs = document.createElement("em");
           obs.textContent = i.obs;
@@ -896,6 +920,9 @@ function mostrarRelatorio() {
   const itens = validos.flatMap((p) => p.itens);
   tabela("Produtos mais vendidos", ["Produto", "Qtd.", "Valor"],
     agrupar(itens, (i) => i.nome, (i) => i.preco * i.quantidade, (i) => i.quantidade).sort((x, y) => y[1].qtd - x[1].qtd || porValor(x, y)));
+  const extras = itens.flatMap((i) => (i.adicionais || []).map((a) => ({ nome: a.nome, preco: a.preco, quantidade: a.quantidade * i.quantidade })));
+  tabela("Adicionais vendidos", ["Adicional", "Qtd.", "Valor"],
+    agrupar(extras, (a) => a.nome, (a) => a.preco * a.quantidade, (a) => a.quantidade).sort((x, y) => y[1].qtd - x[1].qtd || porValor(x, y)));
   tabela("Vendas por dia", ["Dia", "Pedidos", "Valor"], agrupar(validos, diaDoPedido, total).sort(porNome), dataBR);
   tabela("Vendas por horário", ["Horário", "Pedidos", "Valor"],
     agrupar(validos, (p) => String(p.criadoEm.toDate().getHours()).padStart(2, "0"), total).sort(porNome), (h) => h + "h");
@@ -970,7 +997,7 @@ el("baixarPedidos").onclick = () => baixarPlanilha("pedidos", [
   ...relatorio.pedidos.map((p) => {
     const d = p.criadoEm.toDate();
     return [p.id, dataBR(diaDoPedido(p)), dataBR(textoDoDia(d)), d.toTimeString().slice(0, 5), p.cliente, p.tipo,
-      p.itens.map((i) => `${i.quantidade}x ${i.nome}${i.obs ? ` (${i.obs})` : ""}`).join(", "),
+      p.itens.map(textoDoItem).join(", "),
       emReais(p.taxaEntrega || 0), emReais(p.total), p.situacao, p.pagamento ? formasPagamento[p.pagamento.forma] : "não pago", p.criadoPor?.nome];
   }),
 ]);
@@ -1024,7 +1051,8 @@ function linkWhats(x, mensagem) {
 function itensDaSolicitacao(x) {
   return x.itens.map((i) => {
     const p = produtos.find((y) => y.id === i.id);
-    return p && { id: p.id, nome: p.nome, preco: p.preco, quantidade: i.quantidade, ...(i.obs ? { obs: i.obs } : {}) };
+    const extras = p && decodificarAdicionais(p.id, i.adicionais);
+    return extras && { id: p.id, nome: p.nome, preco: p.preco, quantidade: i.quantidade, ...(extras.length ? { adicionais: extras } : {}), ...(i.obs ? { obs: i.obs } : {}) };
   });
 }
 
@@ -1070,7 +1098,7 @@ function mostrarOnline() {
   for (const x of lista) {
     const itens = itensDaSolicitacao(x);
     const invalido = itens.some((i) => !i);
-    const subtotal = invalido ? 0 : itens.reduce((s, i) => s + i.preco * i.quantidade, 0);
+    const subtotal = invalido ? 0 : itens.reduce((s, i) => s + totalDoItem(i), 0);
     const entrega = x.tipo === "Entrega";
     const cartao = document.createElement("article");
     cartao.className = "online";
@@ -1089,11 +1117,11 @@ function mostrarOnline() {
     const ul = document.createElement("ul");
     itens.forEach((i) => {
       const li = document.createElement("li");
-      li.textContent = i ? `${i.quantidade}x ${i.nome} | ${formatar(i.preco * i.quantidade)}${i.obs ? ` | ${i.obs}` : ""}` : "Produto fora do cardápio";
+      li.textContent = i ? `${textoDoItem(i)} | ${formatar(totalDoItem(i))}` : "Produto ou adicional fora do cardápio";
       ul.append(li);
     });
     cartao.append(ul);
-    if (invalido) linha("Há um produto que não existe mais no cardápio. Recuse e combine pelo WhatsApp.", "negativo");
+    if (invalido) linha("Há um produto ou adicional que não existe mais no cardápio. Recuse e combine pelo WhatsApp.", "negativo");
     else if (subtotal !== x.subtotal) linha(`O cliente viu ${formatar(x.subtotal)} na página. Avise-o sobre o valor atual.`, "negativo");
     if (itens.some((i) => i && produtos.find((p) => p.id === i.id).maiorDe18)) linha("Bebida alcoólica: conferir documento (maior de 18 anos).", "negativo");
     const total = linha("", "total");
@@ -1102,7 +1130,7 @@ function mostrarOnline() {
     cartao.append(contato);
     const atualizar = () => {
       total.textContent = taxa() === null ? `Subtotal: ${formatar(subtotal)} + taxa` : `Total: ${formatar(subtotal + taxa())}`;
-      const resumo = itens.filter(Boolean).map((i) => `${i.quantidade}x ${i.nome}`).join(", ");
+      const resumo = itens.filter(Boolean).map(textoDoItem).join("; ");
       const valores = !entrega ? `Total: ${formatar(subtotal)}, para retirar na loja.`
         : `Subtotal: ${formatar(subtotal)}. Taxa de entrega: ${taxa() === null ? "R$ ___" : formatar(taxa()) + `. Total: ${formatar(subtotal + taxa())}`}.`;
       const link = linkWhats(x, `Olá, ${x.cliente}! Aqui é da GranBurguer. Recebemos o seu pedido ${codigo(x.id)}: ${resumo}. ${valores} Podemos confirmar?`);
@@ -1271,7 +1299,7 @@ el("finalizar").onclick = async () => {
     el("taxa").focus();
     return;
   }
-  const dados = { cliente, taxaEntrega, tipo: el("tipo").value, itens: pedido.map(({ obs, ...i }) => (obs?.trim() ? { ...i, obs: obs.trim() } : i)), total: calcularTotal(), situacao: "recebido" };
+  const dados = { cliente, taxaEntrega, tipo: el("tipo").value, itens: pedido.map(({ obs, aberto, adicionais: extras, ...i }) => ({ ...i, ...(extras?.length ? { adicionais: extras } : {}), ...(obs?.trim() ? { obs: obs.trim() } : {}) })), total: calcularTotal(), situacao: "recebido" };
   el("finalizar").disabled = true;
   el("aviso").textContent = "Salvando...";
   try {
