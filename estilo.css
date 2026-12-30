@@ -326,3 +326,12 @@ body::before { content: ""; position: fixed; left: 50%; top: 55%; width: min(85v
   .eventos-fotos img.foto-grande { grid-column: span 12; grid-row: auto; }
   .eventos-fotos img.foto-media { grid-column: span 12; aspect-ratio: 1 / 1; height: auto; min-height: 0; }
 }
+
+/* QR codes do cardápio e do Instagram */
+.qrcodes { text-align: center; }
+.qrcodes-lista { display: flex; flex-wrap: wrap; justify-content: center; gap: 24px; margin-top: 20px; }
+/* z-index: fica acima da marca-d'água, para a câmera ler bem */
+.qrcode { position: relative; z-index: 6; display: flex; flex-direction: column; align-items: center; width: 268px; padding: 20px; background: white; border: 3px solid var(--cor-destaque); border-radius: 14px; color: var(--cor-texto); text-decoration: none; }
+.qrcode:hover { border-color: var(--cor-principal); }
+.qrcode img { width: 220px; height: 220px; }
+.qrcode strong { color: var(--cor-principal); font-size: 1.3em; }
